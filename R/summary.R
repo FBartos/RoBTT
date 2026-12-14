@@ -216,7 +216,8 @@ check_RoBTT <- function(fit) {
   do.call(rbind,out)
 }
 
-interpret <- function(object) {
+interpret.RoBTT <- function(object, ...) {
+  .no_dots(...)
   tab <- summary(object,conditional=TRUE)
   describe <- function(i) {
     id <- tab$components$parameter[i]

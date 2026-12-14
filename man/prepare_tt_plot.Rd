@@ -3,9 +3,13 @@
 \alias{prepare_tt_plot}
 \alias{draw_tt_plot}
 \alias{diagnostics}
+\alias{diagnostics.RoBTT}
 \alias{diagnostics_trace}
+\alias{diagnostics_trace.RoBTT}
 \alias{diagnostics_autocorrelation}
+\alias{diagnostics_autocorrelation.RoBTT}
 \alias{diagnostics_density}
+\alias{diagnostics_density.RoBTT}
 \title{Prepare and display t-test posterior and diagnostic plots}
 \description{
 Construct a serializable table of curves and point probabilities.
@@ -21,13 +25,13 @@ draw_tt_plot(data, plot_type = "base", ..., main = NULL, xlab = NULL,
 \method{plot}{RoBTT}(x, parameter = "delta", transform_rho = FALSE,
   conditional = FALSE, plot_type = "base", prior = FALSE, dots_prior = NULL, ...)
 
-diagnostics(fit, parameter, type, show_models = NULL, lags = 30L,
+\method{diagnostics}{RoBTT}(fit, parameter, type, show_models = NULL, lags = 30L,
   title = is.null(show_models) || length(show_models) > 1L, plot_type = "base", ...)
-diagnostics_trace(fit, parameter = NULL, show_models = NULL,
+\method{diagnostics_trace}{RoBTT}(fit, parameter = NULL, show_models = NULL,
   title = is.null(show_models) || length(show_models) > 1L, ...)
-diagnostics_density(fit, parameter = NULL, show_models = NULL,
+\method{diagnostics_density}{RoBTT}(fit, parameter = NULL, show_models = NULL,
   title = is.null(show_models) || length(show_models) > 1L, ...)
-diagnostics_autocorrelation(fit, parameter = NULL, show_models = NULL, lags = 30L,
+\method{diagnostics_autocorrelation}{RoBTT}(fit, parameter = NULL, show_models = NULL, lags = 30L,
   title = is.null(show_models) || length(show_models) > 1L, ...)
 }
 \arguments{

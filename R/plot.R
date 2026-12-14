@@ -195,7 +195,7 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
   draw_tt_plot(panel,plot_type,...,dots_prior=dots_prior)
 }
 
-diagnostics <- function(fit, parameter, type, show_models=NULL, lags=30L,
+diagnostics.RoBTT <- function(fit, parameter, type, show_models=NULL, lags=30L,
                         title=is.null(show_models) || length(show_models)>1L, plot_type="base", ...) {
   if (identical(type,"chain")) type <- "trace"
   if (identical(type,"densities")) type <- "density"
@@ -205,17 +205,17 @@ diagnostics <- function(fit, parameter, type, show_models=NULL, lags=30L,
   draw_tt_plot(data,plot_type,...)
 }
 
-diagnostics_trace <- function(fit,parameter=NULL,show_models=NULL,
+diagnostics_trace.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
                               title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"trace",show_models,title=title,...)
 }
 
-diagnostics_density <- function(fit,parameter=NULL,show_models=NULL,
+diagnostics_density.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
                                 title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"density",show_models,title=title,...)
 }
 
-diagnostics_autocorrelation <- function(fit,parameter=NULL,show_models=NULL,lags=30L,
+diagnostics_autocorrelation.RoBTT <- function(fit,parameter=NULL,show_models=NULL,lags=30L,
                                         title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"autocorrelation",show_models,lags,title,...)
 }

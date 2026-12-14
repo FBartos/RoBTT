@@ -8,6 +8,7 @@
 \alias{predict.RoBTT}
 \alias{update.RoBTT}
 \alias{interpret}
+\alias{interpret.RoBTT}
 \alias{check_RoBTT}
 \title{Joint draws, posterior prediction and model-averaged inference}
 \description{
@@ -31,7 +32,7 @@ tt_samples(object, quantities = NULL, event = NULL, n = NULL, seed = NULL)
   control = NULL, convergence_checks = NULL, save = NULL, seed = NULL,
   silent = NULL, ...)
 check_RoBTT(fit)
-interpret(object)
+\method{interpret}{RoBTT}(object, ...)
 }
 \arguments{
 \item{object,fit}{A current \code{\link{RoBTT}} fit.}
