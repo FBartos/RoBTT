@@ -10,8 +10,9 @@
   .choice(event, c(names(.components),"student","normal"), "event")
 }
 
-tt_samples <- function(object, quantities=.quantities, event=NULL, n=NULL, seed=NULL) {
+tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
   .require_fit(object)
+  if (is.null(quantities)) quantities <- .quantities
   BayesTools::bt_samples(.population(object), quantities=quantities,
                          event=.conditions(event), n=n, seed=seed)
 }
@@ -94,13 +95,15 @@ print.RoBTT <- function(x, ...) {
 
 check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
                         prior_rho=prior("beta",list(1,1)),
-                        prior_nu=if (is.null(truncation)) prior("exponential",list(1)),
+                        prior_nu=prior("exponential",list(1)),
                         prior_delta_null=prior("point",list(0)),
                         prior_rho_null=prior("point",list(.5)), prior_nu_null=prior_none(),
                         prior_mu=NULL, prior_sigma2=NULL, truncation=NULL,
                         models=FALSE, silent=FALSE) {
+  truncated <- .window(truncation, setup=TRUE)
+  if (truncated && missing(prior_nu)) prior_nu <- NULL
   plan <- .plan(prior_delta,prior_rho,prior_nu,prior_delta_null,prior_rho_null,
-                prior_nu_null,prior_mu,prior_sigma2,!is.null(truncation))
+                prior_nu_null,prior_mu,prior_sigma2,truncated)
   weights <- .weights(plan)
   tables <- list(components=.inclusion_table(plan, weights))
   if (.flag(models,"models")) tables$models <- .model_table(plan,weights)
@@ -110,10 +113,14 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 }
 
 .estimates <- function(samples, probs, component) {
-  table <- BayesTools::bt_summary(samples, unique(c(.5,probs)))
+  requested <- unique(c(.5,probs))
+  table <- BayesTools::bt_summary(samples, requested)
+  # Match numeric requests in their original order. Column formatting
+  # depends on scipen and a printed quantile is not a stable lookup key.
+  values <- table[3L + seq_along(requested)]
   out <- data.frame(component=component, parameter=table$parameter,
-                    Mean=table$mean, SD=table$sd, Median=table$q0.5)
-  for (p in probs) out[[paste0("CI_",p)]] <- table[[paste0("q",p)]]
+                    Mean=table$mean, SD=table$sd, Median=values[[1L]])
+  for (p in probs) out[[paste0("CI_",p)]] <- values[[match(p,requested)]]
   out
 }
 

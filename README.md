@@ -55,6 +55,20 @@ Inspect these before interpreting results. For difficult truncated
 models, consider `control = set_control(adapt_delta = .99)` and
 check whether diagnostics improve.
 
+## Updating an analysis
+
+A pure model-weight update reuses the fitted components. A supplied
+sampling setting, including an explicit seed, requests a fresh fit.
+With a fixed seed, repeated attempts on the same fit reproduce the same
+retry, while a retry of the updated fit advances the affected streams
+again. Omitted settings are inherited. Explicit `convergence_checks = NULL`
+disables the extra thresholds and leaves Stan's warnings intact.
+
+For a decisive comparison, probabilities below the floating-point
+sampling resolution can generate a warning on resampling. Use the full
+weighted population to inspect its log weights. An event-specific query
+renormalizes weights before sampling.
+
 ## Detached plots
 
 ```r
@@ -66,6 +80,8 @@ trace <- diagnostics_trace(fit, "delta", plot_type = "data")
 
 The numerical panel can be serialized independently of the fit.
 Atom probabilities are stored separately from continuous densities.
+The shared BayesTools functions `bt_prepare_plot()` and `bt_draw_plot()`
+use the same RoBTT routes.
 
 ## Migration checks
 

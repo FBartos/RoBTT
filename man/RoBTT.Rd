@@ -22,7 +22,7 @@ RoBTT(x1 = NULL, x2 = NULL, mean1 = NULL, mean2 = NULL,
   sd1 = NULL, sd2 = NULL, N1 = NULL, N2 = NULL, truncation = NULL,
   prior_delta = prior("cauchy", list(0, 1/sqrt(2))),
   prior_rho = prior("beta", list(1, 1)),
-  prior_nu = if (is.null(truncation)) prior("exponential", list(1)),
+  prior_nu = prior("exponential", list(1)),
   prior_delta_null = prior("point", list(0)),
   prior_rho_null = prior("point", list(0.5)), prior_nu_null = prior_none(),
   prior_mu = NULL, prior_sigma2 = NULL, chains = 4, iter = 10000,
@@ -32,7 +32,7 @@ RoBTT(x1 = NULL, x2 = NULL, mean1 = NULL, mean2 = NULL,
 
 check_setup(prior_delta = prior("cauchy", list(0, 1/sqrt(2))),
   prior_rho = prior("beta", list(1, 1)),
-  prior_nu = if (is.null(truncation)) prior("exponential", list(1)),
+  prior_nu = prior("exponential", list(1)),
   prior_delta_null = prior("point", list(0)),
   prior_rho_null = prior("point", list(0.5)), prior_nu_null = prior_none(),
   prior_mu = NULL, prior_sigma2 = NULL, truncation = NULL,
@@ -62,8 +62,10 @@ For summary data omit Student alternatives by specifying \code{prior_nu=NULL}.}
 multiples of the common SD (\code{sigma}) or each group's SD
 (\code{sigma1} and \code{sigma2}) define windows around the corresponding
 sample means. Observations outside are removed. A supplied summary must
-already describe retained observations. In \code{check_setup}, a non-NULL
-value selects the truncated-model prior defaults. In \code{prior}, this
+already describe retained observations. For both fitting and \code{check_setup},
+an all-infinite window uses the ordinary model. A finite endpoint or a
+positive SD distance selects truncated-model defaults. In that case the
+Student alternative is omitted unless \code{prior_nu} is supplied explicitly. In \code{prior}, this
 argument supplies lower and upper limits for a scalar law.}
 \item{prior_delta,prior_rho,prior_nu}{Laws under each alternative.
 Use \code{NULL} to omit a hypothesis. Delta is the mean in group two minus

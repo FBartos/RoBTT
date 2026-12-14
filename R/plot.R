@@ -105,7 +105,9 @@
         axis_x <- curve$x
         ordinate <- curve$y
       } else {
-        if (stats::sd(x)==0) .tt_error("Autocorrelation is unavailable for a constant chain.")
+        if (stats::sd(x)==0) {
+          .tt_error("Autocorrelation is unavailable for a constant chain.", "RoBTT_diagnostic_error")
+        }
         values <- stats::acf(x,plot=FALSE,lag.max=lags)
         axis_x <- as.numeric(values$lag)
         ordinate <- as.numeric(values$acf)
@@ -145,7 +147,9 @@ draw_tt_plot <- function(data, plot_type="base", ..., main=NULL, xlab=NULL, ylab
                          col=NULL, lty=1, lwd=1, dots_prior=NULL) {
   .choice(plot_type,c("base","ggplot","ggplot2"),"plot_type")
   if (!inherits(data,"RoBTT_plot")) .tt_error("Supply a panel from 'prepare_tt_plot()'.")
-  if (!is.null(dots_prior) && (!is.list(dots_prior) || !all(names(dots_prior) %in% c("col","lty","lwd")))) {
+  if (!is.null(dots_prior) && (!is.list(dots_prior) ||
+      (length(dots_prior) && (is.null(names(dots_prior)) || anyDuplicated(names(dots_prior)) ||
+       !all(names(dots_prior) %in% c("col","lty","lwd")))))) {
     .tt_error("Specify prior line settings with 'col', 'lty' and 'lwd'.")
   }
   values <- data$curves

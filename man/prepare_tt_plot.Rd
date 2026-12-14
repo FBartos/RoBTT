@@ -55,6 +55,9 @@ functions also accept \code{"data"} to return the prepared panel.}
 A prepared data record, a ggplot object, or the rendered record invisibly for base graphics.
 }
 \details{
+\code{BayesTools::bt_prepare_plot()} and \code{BayesTools::bt_draw_plot()}
+dispatch to the same numerical and rendering methods.
+
 Continuous posterior densities are kernel estimates for visual use only.
 Their component contributions are multiplied by posterior model probabilities.
 Structural masses are derived from the declared laws and carry probability

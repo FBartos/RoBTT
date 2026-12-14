@@ -95,11 +95,16 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
 }
 environment(.load_worker) <- baseenv()
 
-.fit_models <- function(plan, obs, settings, subset=seq_along(plan)) {
+.fit_models <- function(plan, obs, settings, subset=seq_along(plan), previous=NULL) {
   if (!length(subset)) return(list())
   base <- if (is.null(settings$seed)) sample.int(.Machine$integer.max,1L) else settings$seed
   jobs <- lapply(subset, function(i) {
-    seed <- (as.double(base) + 2*(i-1)) %% (.Machine$integer.max - 1)
+    # Each candidate owns two adjacent streams. Move a retry past
+    # every candidate's pair, including ones omitted from this subset.
+    stream <- if (!is.null(previous) && !is.null(settings$seed)) {
+      as.double(previous[[i]]$seed) + 2*length(plan)
+    } else as.double(base) + 2*(i-1)
+    seed <- stream %% (.Machine$integer.max - 1)
     list(model=plan[[i]], seed=as.integer(seed))
   })
   workers <- if (settings$parallel) min(length(jobs), RoBTT.get_option("max_cores")) else 1L
@@ -154,7 +159,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
                   truncation=NULL,
                   prior_delta=prior("cauchy",list(0,1/sqrt(2))),
                   prior_rho=prior("beta",list(1,1)),
-                  prior_nu=if (is.null(truncation)) prior("exponential",list(1)),
+                  prior_nu=prior("exponential",list(1)),
                   prior_delta_null=prior("point",list(0)),
                   prior_rho_null=prior("point",list(.5)), prior_nu_null=prior_none(),
                   prior_mu=NULL, prior_sigma2=NULL,
@@ -163,12 +168,14 @@ RoBTT <- function(x1=NULL, x2=NULL,
                   save="all", seed=NULL, silent=TRUE, ...) {
   .no_dots(...)
   obs <- .observations(x1,x2,mean1,mean2,sd1,sd2,N1,N2,truncation)
+  truncated <- any(is.finite(obs$window))
+  if (truncated && missing(prior_nu)) prior_nu <- NULL
   plan <- .plan(prior_delta,prior_rho,prior_nu,prior_delta_null,prior_rho_null,
-                prior_nu_null,prior_mu,prior_sigma2,!is.null(truncation))
+                prior_nu_null,prior_mu,prior_sigma2,truncated)
   if (is.null(obs$groups) && any(vapply(plan,function(m) m$family=="student",TRUE))) {
     .tt_error("Student models require raw observations. For summary data set 'prior_nu = NULL'.")
   }
-  if (is.null(truncation) && is.null(prior_sigma2) && any(obs$ss==0)) {
+  if (!truncated && is.null(prior_sigma2) && any(obs$ss==0)) {
     .tt_error("Use a proper 'prior_sigma2' when a group has no within-group variation.")
   }
   settings <- .settings(chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent)
@@ -179,19 +186,20 @@ RoBTT <- function(x1=NULL, x2=NULL,
 
 update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=NULL,
                          iter=NULL, warmup=NULL, thin=NULL, parallel=NULL, control=NULL,
-                         convergence_checks=NULL, save=NULL, seed=NULL, silent=TRUE, ...) {
+                         convergence_checks=NULL, save=NULL, seed=NULL, silent=NULL, ...) {
   .require_fit(object)
   .no_dots(...)
   .flag(refit_failed,"refit_failed")
   old <- object$settings
   supplied <- list(chains=chains, iter=iter, warmup=warmup, thin=thin, parallel=parallel,
                    control=control, convergence_checks=convergence_checks, save=save, seed=seed, silent=silent)
-  changed <- !vapply(supplied,is.null,TRUE)
-  old[names(supplied)[changed]] <- supplied[changed]
+  # NULL explicitly clears these two optional settings. All other
+  # NULL defaults inherit the corresponding value from the saved fit.
+  supplied_names <- names(supplied)[!vapply(supplied,is.null,TRUE)]
+  if (!missing(seed)) supplied_names <- union(supplied_names, "seed")
+  if (!missing(convergence_checks)) supplied_names <- union(supplied_names, "convergence_checks")
+  old[supplied_names] <- supplied[supplied_names]
   settings <- do.call(.settings, old)
-  if (object$settings$save=="min" && settings$save=="all") {
-    .tt_error("The compact fit has no stored bridge repetitions. Refit with 'save = \"all\"'.", "RoBTT_storage_error")
-  }
   results <- .results(object)
   weights <- object$prior_weight
   if (!is.null(prior_weights)) {
@@ -205,13 +213,20 @@ update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=N
   }
   # Changing a sampling setting requests a fresh fit. A pure update of
   # prior model weights must never regenerate the component posteriors.
-  refit <- if (any(changed[c("chains","iter","warmup","thin","control","seed")])) {
+  full <- any(supplied_names %in% c("chains","iter","warmup","thin","control","seed"))
+  upgrade <- object$settings$save=="min" && settings$save=="all"
+  refit <- if (full) {
     seq_along(results)
-  } else if (refit_failed && is.null(prior_weights)) {
+  } else if (refit_failed && is.null(prior_weights) && (!upgrade || !missing(refit_failed))) {
     which(lengths(lapply(results,.component_issues,checks=settings$convergence_checks))>0L)
   } else integer()
+  if (upgrade && length(refit) < length(results)) {
+    .tt_error("Compact storage omitted bridge records. Supply a seed or sampling control to refit all models.",
+              "RoBTT_storage_error")
+  }
   if (length(refit)) {
-    results[refit] <- .fit_models(object$plan,object$observations,settings,refit)
+    results[refit] <- .fit_models(object$plan, object$observations, settings, refit,
+                                  previous=if (!full) results)
   }
   .assemble(object$call, object$observations, object$plan, weights, results, settings)
 }

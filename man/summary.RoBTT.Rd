@@ -15,7 +15,7 @@ Inspect or update a fit. Component and group quantities retain their
 joint model, chain and iteration indices throughout inference.
 }
 \usage{
-tt_samples(object, quantities = .quantities, event = NULL, n = NULL, seed = NULL)
+tt_samples(object, quantities = NULL, event = NULL, n = NULL, seed = NULL)
 
 \method{coef}{RoBTT}(object, ...)
 \method{print}{RoBTT}(x, ...)
@@ -29,7 +29,7 @@ tt_samples(object, quantities = .quantities, event = NULL, n = NULL, seed = NULL
 \method{update}{RoBTT}(object, refit_failed = TRUE, prior_weights = NULL,
   chains = NULL, iter = NULL, warmup = NULL, thin = NULL, parallel = NULL,
   control = NULL, convergence_checks = NULL, save = NULL, seed = NULL,
-  silent = TRUE, ...)
+  silent = NULL, ...)
 check_RoBTT(fit)
 interpret(object)
 }
@@ -56,15 +56,23 @@ estimates or mean and SD estimates for both groups.}
 \item{digits,row.names,optional}{Standard printing and data frame arguments.}
 \item{refit_failed}{Repeat components with warnings if no new model weights
 or sampling controls are supplied. A new seed or sampling control requests a
-fresh fit of every component.}
+fresh fit of every component, including an explicit \code{seed = NULL}
+to start from the session RNG. A seeded retry advances the Stan and
+bridge streams of each retried component deterministically.}
 \item{prior_weights}{One nonnegative weight per component in model-table order.
 A pure weight update preserves the draws and marginal likelihoods.}
 \item{chains,iter,warmup,thin,parallel,control,convergence_checks,save,silent}{See
-\code{\link{RoBTT}}. A compact fit cannot restore omitted bridge records.}
+\code{\link{RoBTT}}. Omitted settings are inherited. Explicit
+\code{convergence_checks = NULL} disables additional convergence thresholds.
+An upgrade from compact to full storage needs a fresh fit of every component.
+Supply a seed or sampling control for that refit.}
 \item{...}{Further print arguments. Other methods take no additional settings.}
 }
 \details{
-The estimator uses complete weighted populations. Use
+The estimator uses complete weighted populations. If model weights are
+smaller than the numerical resolution of a resample, the resampler warns
+and uses the representable masses. The full log weights remain available.
+Use
 \code{\link[BayesTools]{bt_sample_info}} for row provenance and log weights.
 Averaging over positive Normal model mass gives an infinite mean of nu.
 Conditional estimation first selects the alternative, including when its

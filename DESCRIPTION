@@ -52,12 +52,10 @@ Imports:
     posterior,
     methods,
     parallel,
-    ggplot2,
-    Rdpack
+    ggplot2
 Suggests:
     testthat (>= 3.2.0),
     knitr,
     rmarkdown,
     covr
-RdMacros: Rdpack
 Config/testthat/edition: 3

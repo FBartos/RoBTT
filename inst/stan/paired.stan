@@ -81,9 +81,16 @@ transformed parameters {
   vector[2] group_sd;
   vector[2] group_mean;
   real pooled;
+  // Rho can round to one before its positive complement underflows.
+  // Compute both fractions from the same unconstrained coordinate.
+  real rho_complement = 1 - reference[4];
   for (j in 1:P) {
     if (limited[j,1] && limited[j,2]) {
-      theta[index[j]] = bounds[j,1] + (bounds[j,2] - bounds[j,1]) * inv_logit(z[j]);
+      real width = bounds[j,2] - bounds[j,1];
+      theta[index[j]] = bounds[j,1] + width * inv_logit(z[j]);
+      if (index[j] == 4) {
+        rho_complement = (1 - bounds[j,2]) + width * inv_logit(-z[j]);
+      }
     } else if (limited[j,1]) {
       theta[index[j]] = bounds[j,1] + exp(z[j]);
     } else if (limited[j,2]) {
@@ -93,7 +100,7 @@ transformed parameters {
     }
   }
   group_sd[1] = sqrt(theta[2] / (2 * theta[4]));
-  group_sd[2] = sqrt(theta[2] / (2 * (1 - theta[4])));
+  group_sd[2] = sqrt(theta[2] / (2 * rho_complement));
   pooled = sqrt((N[1] * square(group_sd[1]) + N[2] * square(group_sd[2])) / (N[1] + 1.0 * N[2]));
   group_mean[1] = theta[1] - 0.5 * theta[3] * pooled;
   group_mean[2] = theta[1] + 0.5 * theta[3] * pooled;
@@ -105,7 +112,13 @@ model {
     } else if (limited[j,1] || limited[j,2]) {
       target += z[j];
     }
-    target += adjustment[j] + kernel(theta[index[j]], kind[j], hyper[j]');
+    if (index[j] == 4 && kind[j] == 8 && theta[4] > 0.5) {
+      // The Beta kernel also uses the small tail directly. Its prior
+      // adjustment and the logit Jacobian are unchanged by reflection.
+      target += adjustment[j] + beta_lpdf(rho_complement | hyper[j,2], hyper[j,1]);
+    } else {
+      target += adjustment[j] + kernel(theta[index[j]], kind[j], hyper[j]');
+    }
   }
   for (g in 1:2) {
     real s = group_sd[g];

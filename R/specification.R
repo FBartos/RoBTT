@@ -33,16 +33,28 @@
   if (...length()) .tt_error("Unexpected extra arguments.")
 }
 
-.window <- function(truncation, groups = NULL) {
-  if (is.null(truncation)) return(matrix(c(-Inf, Inf), 2L, 2L, byrow = TRUE))
+.window <- function(truncation, groups = NULL, setup = FALSE) {
+  if (is.null(truncation)) {
+    if (setup) return(FALSE)
+    return(matrix(c(-Inf, Inf), 2L, 2L, byrow = TRUE))
+  }
   keys <- names(truncation)
   if (!is.list(truncation) || !length(keys) || anyDuplicated(keys)) {
     .tt_error("Use named truncation limits for the common sample or for both groups.")
   }
+  # Setup can validate a distance without resolving sample-specific
+  # endpoints. Actual fitting still requires a positive sample SD.
+  if (setequal(keys, "sigma") || setequal(keys, c("sigma1","sigma2"))) {
+    for (key in keys) {
+      if (.number(truncation[[key]], key, min=0) == 0) .tt_error("Use a positive truncation distance.")
+    }
+    if (setup) return(TRUE)
+    if (is.null(groups)) .tt_error("Truncation by standard deviations requires individual observations.")
+  }
   distance <- function(x, k) {
-    if (is.null(x)) .tt_error("Truncation by standard deviations requires individual observations.")
-    .number(k, "sigma", min = 0)
-    mean(x) + c(-1, 1) * k * stats::sd(x)
+    bounds <- mean(x) + c(-1, 1) * k * stats::sd(x)
+    if (any(!is.finite(bounds))) .tt_error("A finite sample SD is required for truncation by distance.")
+    bounds
   }
   limits <- if (setequal(keys, "x")) {
     rep(list(truncation$x), 2L)
@@ -59,7 +71,9 @@
   if (!all(vapply(limits, valid, logical(1)))) {
     .tt_error("Each truncation window needs two distinct limits in increasing order.")
   }
-  unname(do.call(rbind, limits))
+  bounds <- unname(do.call(rbind, limits))
+  if (setup) return(any(is.finite(bounds)))
+  bounds
 }
 
 .observations <- function(x1, x2, mean1, mean2, sd1, sd2, N1, N2, truncation) {
