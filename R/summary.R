@@ -112,6 +112,11 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   invisible(out)
 }
 
+# Public field names must not change with the session's printing options.
+.probability_labels <- function(probs) {
+  vapply(probs, format, "", trim=TRUE, digits=15L, scientific=0L, decimal.mark=".")
+}
+
 .estimates <- function(samples, probs, component) {
   requested <- unique(c(.5,probs))
   table <- BayesTools::bt_summary(samples, requested)
@@ -120,7 +125,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   values <- table[3L + seq_along(requested)]
   out <- data.frame(component=component, parameter=table$parameter,
                     Mean=table$mean, SD=table$sd, Median=values[[1L]])
-  for (p in probs) out[[paste0("CI_",p)]] <- values[[match(p,requested)]]
+  labels <- .probability_labels(probs)
+  for (j in seq_along(probs)) out[[paste0("CI_",labels[j])]] <- values[[match(probs[j],requested)]]
   out
 }
 
@@ -138,7 +144,7 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
   }
   if (is.null(probs)) probs <- numeric()
   if (!is.numeric(probs) || !is.null(dim(probs)) || any(!is.finite(probs) | probs<0 | probs>1) ||
-      anyDuplicated(as.character(probs))) .tt_error("Use distinct probabilities between zero and one.")
+      anyDuplicated(.probability_labels(probs))) .tt_error("Use distinct probabilities between zero and one.")
   choices <- c("ensemble","models","diagnostics","individual")
   if (!is.character(type) || length(type)!=1L || is.na(pmatch(type, choices))) {
     .tt_error("Use 'ensemble', 'models', 'individual' or 'diagnostics' for 'type'.")

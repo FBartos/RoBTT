@@ -4,12 +4,12 @@ test_that("quantile requests survive scientific formatting and keep their numeri
   w <- exp(BayesTools::bt_sample_info(tt_samples(fit,"delta"))$log_weight)
   index <- order(x)
   cdf <- cumsum(w[index] / sum(w))
-  for (scientific in c(0L,-5L)) {
+  for (scientific in c(0L,-5L,9L)) {
     old <- options(scipen=scientific)
     on.exit(options(old), add=TRUE)
     probs <- c(1e-4,.9999,.5,.025,.975)
     table <- summary(fit,probs=probs,conditional=TRUE,group_estimates=TRUE)
-    keys <- paste0("CI_",probs)
+    keys <- c("CI_1e-04","CI_0.9999","CI_0.5","CI_0.025","CI_0.975")
     for (out in list(table$estimates,table$estimates_group,table$estimates_conditional)) {
       expect_true(all(keys %in% names(out)))
       expect_equal(out$Median,out[[keys[3L]]])
