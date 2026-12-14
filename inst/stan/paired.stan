@@ -20,7 +20,7 @@ functions {
   // Student CDF derivatives in Stan 2.32 are undefined exactly at
   // zero. The first omitted term here is cubic in x. For nu > 2 and
   // |x| < 1e-6 the absolute CDF error is below 1e-18.
-  real student_log_cdf(real x, real nu) {
+  real student_log_probability(real x, real nu) {
     if (abs(x) < 1e-6) return log(0.5 + x * exp(student_t_lpdf(0 | nu, 0, 1)));
     return student_t_lcdf(x | nu, 0, 1);
   }
@@ -35,9 +35,9 @@ functions {
     real hi;
     real lo;
     if (student == 1) {
-      hi = student_log_cdf(high, 2 + theta[5]);
+      hi = student_log_probability(high, 2 + theta[5]);
       if (finite[1] * finite[2] == 0) return hi;
-      lo = student_log_cdf(low, 2 + theta[5]);
+      lo = student_log_probability(low, 2 + theta[5]);
     } else {
       hi = normal_lcdf(high | 0, 1);
       if (finite[1] * finite[2] == 0) return hi;
