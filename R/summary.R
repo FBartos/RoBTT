@@ -1,421 +1,236 @@
-#' @title Prints a fitted 'RoBTT' object
-#'
-#' @param x a fitted 'RoBTT' object.
-#' @param ... additional arguments.
-#'
-#'
-#' @return \code{print.RoBTT} invisibly returns the print statement.
-#'
-#' @seealso [RoBTT()]
-#' @export
-print.RoBTT <- function(x, ...){
-  cat("Call:\n")
+# Model averaging uses one population. All coordinates of a resampled
+# occurrence come from the same model, chain and iteration.
+.population <- function(object) {
+  .require_fit(object)
+  object$population
+}
+
+.conditions <- function(event) {
+  if (is.null(event)) return(NULL)
+  .choice(event, c(names(.components),"student","normal"), "event")
+}
+
+tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
+  .require_fit(object)
+  if (is.null(quantities)) quantities <- .quantities
+  BayesTools::bt_samples(.population(object), quantities=quantities,
+                         event=.conditions(event), n=n, seed=seed)
+}
+
+coef.RoBTT <- function(object, ...) {
+  .no_dots(...)
+  table <- BayesTools::bt_summary(tt_samples(object, c("delta","rho")), numeric())
+  stats::setNames(table$mean,table$parameter)
+}
+
+print.RoBTT <- function(x, ...) {
+  .require_fit(x)
+  cat("Robust Bayesian t-test\n")
   print(x$call)
-  cat("\nEstimates:\n")
-  print(stats::coef(x))
+  print(stats::coef(x), ...)
+  invisible(x)
 }
 
+.logsum <- function(x) {
+  if (!length(x) || !any(is.finite(x))) return(-Inf)
+  peak <- max(x)
+  peak + log(sum(exp(x-peak)))
+}
 
-#' @title Summarize fitted 'RoBTT' object
-#'
-#' @description \code{summary.RoBTT} creates summary tables for a
-#' RoBTT object.
-#'
-#' @param object a fitted 'RoBTT' object
-#' @param type whether to show the overall 'RoBTT' results (\code{"ensemble"}),
-#' an overview of the individual models (\code{"models"}), an overview of
-#' the individual models MCMC diagnostics (\code{"diagnostics"}), or a detailed summary
-#' of the individual models (\code{"individual"}). Can be abbreviated to first letters.
-#' @param conditional show the conditional estimates (assuming that the
-#' alternative is true). Defaults to \code{FALSE}. Only available for
-#' \code{type == "conditional"}.
-#' @param group_estimates show the model-averaged mean and standard deviation estimates for each group.
-#' @param probs quantiles of the posterior samples to be displayed.
-#' Defaults to \code{c(.025, .975)}
-#' @param logBF show log of Bayes factors. Defaults to \code{FALSE}.
-#' @param BF01 show Bayes factors in support of the null hypotheses. Defaults to
-#' \code{FALSE}.
-#' @param short_name whether priors names should be shortened to the first
-#' (couple) of letters. Defaults to \code{FALSE}.
-#' @param remove_spike_0 whether spike prior distributions with location at zero should
-#' be omitted from the summary. Defaults to \code{FALSE}.
-#' @param ... additional arguments
-#'
-#' @examples \dontrun{
-#' # using the example data from Darwin
-#' data("fertilization", package = "RoBTT")
-#' fit <- RoBTT(
-#'   x1       = fertilization$Self,
-#'   x2       = fertilization$Crossed,
-#'   prior_delta = prior("cauchy", list(0, 1/sqrt(2))),
-#'   prior_rho   = prior("beta",   list(3, 3)),
-#'   seed        = 1, 
-#'   chains      = 1,
-#'   warmup      = 1000,
-#'   iter        = 2000,
-#'   control     = set_control(adapt_delta = 0.95)
-#' )
-#'
-#' # summary can provide many details about the model
-#' summary(fit)
-#'
-#' # estimates from the conditional models can be obtained with
-#' summary(fit, conditional = TRUE)
-#'
-#' # overview of the models and their prior and posterior probability, marginal likelihood,
-#' # and inclusion Bayes factor can be obtained with
-#' summary(fit, type = "models")
-#'
-#' # diagnostics overview, containing the maximum R-hat, minimum ESS, maximum MCMC error, and
-#' # maximum MCMC error / sd across parameters for each individual model can be obtained with
-#' summary(fit, type = "diagnostics")
-#'
-#' # summary of individual models and their parameters can be further obtained by
-#' summary(fit, type = "individual")
-#' }
-#'
-#' @return \code{summary.RoBTT} returns a list of tables of class 'BayesTools_table'.
-#'
-#' @seealso [RoBTT()]
-#' @export
-summary.RoBTT       <- function(object, type = "ensemble", conditional = FALSE,
-                                group_estimates = FALSE, probs = c(.025, .975), logBF = FALSE, BF01 = FALSE,
-                                short_name = FALSE, remove_spike_0 = FALSE, ...){
-  
-  BayesTools::check_bool(conditional, "conditional")
-  BayesTools::check_char(type, "type")
-  BayesTools::check_bool(group_estimates, "group_estimates")
-  BayesTools::check_real(probs, "probs", allow_NULL = TRUE, check_length = 0)
-  BayesTools::check_bool(BF01,  "BF01")
-  BayesTools::check_bool(logBF, "logBF")
-  BayesTools::check_bool(short_name, "short_name")
-  BayesTools::check_bool(remove_spike_0, "remove_spike_0")
-  
-  # print diagnostics if all models fail to converge
-  if(any(!.get_model_convergence(object))){
-    if(substr(type,1,1) != "d")
-      warning("At least one model failed to converge. Model diagnostics were printed instead.")
-    type        <- "diagnostics"
+.bayes_factor <- function(active, weights, logml, logBF, BF01) {
+  mass <- log(weights)
+  if (!any(active & weights>0) || !any(!active & weights>0)) return(NA_real_)
+  marginal <- function(i) .logsum(mass[i]+logml[i]) - .logsum(mass[i])
+  contrast <- marginal(active) - marginal(!active)
+  if (BF01) contrast <- -contrast
+  if (logBF) contrast else exp(contrast)
+}
+
+.bf_name <- function(logBF, BF01) {
+  paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
+}
+
+.inclusion_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE) {
+  do.call(rbind, lapply(names(.components), function(id) {
+    active <- vapply(plan,function(m) m$active[[id]],TRUE)
+    item <- data.frame(component="inclusion",parameter=id, hypothesis=.components[[id]],
+                       n_models=sum(active), prior_prob=sum(weights[active]))
+    if (!is.null(logml)) {
+      item$post_prob <- sum(posterior[active])
+      item[[.bf_name(logBF,BF01)]] <- .bayes_factor(active,weights,logml,logBF,BF01)
+    }
+    item
+  }))
+}
+
+.law_name <- function(x, short, remove_zero) {
+  if (is.null(x)) return("Normal limit")
+  if (x$distribution=="point" && x$lower==0 && remove_zero) return("")
+  if (inherits(x,"RoBTT_reference")) return(x$distribution)
+  if (short) return(x$distribution)
+  params <- paste(format(unlist(x$parameters),digits=4,trim=TRUE),collapse=", ")
+  support <- if (x$distribution!="point" && (is.finite(x$lower) || is.finite(x$upper))) {
+    sprintf(" [%g, %g]",x$lower,x$upper)
   }
-  
-  if(substr(type,1,1) == "e"){
-    
-    # obtain components overview
-    components <- BayesTools::ensemble_inference_table(
-      inference  = object$RoBTT[["inference"]],
-      parameters = names(object$RoBTT[["inference"]]),
-      logBF      = logBF,
-      BF01       = BF01,
-      title      = "Components summary:"
-    )
-    
-    # obtain estimates tables
-    estimates <- BayesTools::ensemble_estimates_table(
-      samples    = .nu_samples(object$RoBTT[["posteriors"]]),
-      parameters = names(object$RoBTT[["posteriors"]]),
-      probs      = probs,
-      title      = "Model-averaged estimates:",
-      footnotes  = .truncation_footnote(object),
-      warnings   = .collect_errors_and_warnings(object)
-    )
-    
-    if(group_estimates){
-      estimates_group <- BayesTools::ensemble_estimates_table(
-        samples    = object$RoBTT[["posteriors_est"]],
-        parameters = names(object$RoBTT[["posteriors_est"]]),
-        probs      = probs,
-        title      = "Model-averaged group parameter estimates:",
-        footnotes  = .truncation_footnote(object),
-        warnings   = .collect_errors_and_warnings(object)
-      )
-    }
-    
-    # deal with possibly empty table in case of no alternative models
-    if(is.null(object$RoBTT[["posteriors_conditional"]])){
-      estimates_conditional                    <- data.frame(matrix(nrow = 0, ncol = length(probs) + 2))
-      colnames(estimates_conditional)          <- c("Mean", "Median", probs)
-      class(estimates_conditional)             <- c("BayesTools_table", "BayesTools_ensemble_summary", class(estimates_conditional))
-      attr(estimates_conditional, "type")      <- rep("estimate", ncol(estimates_conditional))
-      attr(estimates_conditional, "rownames")  <- TRUE
-      attr(estimates_conditional, "title")     <- "Conditional estimates:"
-      attr(estimates_conditional, "footnotes") <- .truncation_footnote(object)
-      attr(estimates_conditional, "warnings")  <- .collect_errors_and_warnings(object)
-    }else{
-      estimates_conditional <- BayesTools::ensemble_estimates_table(
-        samples    = .nu_samples(object$RoBTT[["posteriors_conditional"]]),
-        parameters = names(object$RoBTT[["posteriors_conditional"]]),
-        probs      = probs,
-        title      = "Conditional estimates:",
-        footnotes  = .truncation_footnote(object),
-        warnings   = .collect_errors_and_warnings(object)
-      )
-    }
-    
-    
-    ### return results
-    output <- list(
-      call       = object[["call"]],
-      title      = "Robust Bayesian t-test",
-      components = components,
-      estimates  = estimates
-    )
-    
-    if(group_estimates){
-      output$estimates_group <- estimates_group
-    }
-    
-    if(conditional){
-      output$estimates_conditional <- estimates_conditional
-    }
-    
-    class(output) <- "summary.RoBTT"
-    attr(output, "type") <- "ensemble"
-    
-    return(output)
-    
-  }else if(substr(type,1,1) == "m"){
-    
-    components <- names(object$RoBTT[["inference"]])
-    parameters <- names(object$RoBTT[["posteriors"]])
-    
-    summary <- BayesTools::ensemble_summary_table(
-      models         = object[["models"]],
-      parameters     = parameters,
-      title          = "Models overview:",
-      footnotes      = .truncation_footnote(object),
-      warnings       = .collect_errors_and_warnings(object),
-      short_name     = short_name,
-      remove_spike_0 = remove_spike_0
-    )
-    
-    summary <- BayesTools::add_column(
-      summary,
-      column_title    = "Distribution",
-      column_values   = .get_distributions(object),
-      column_position = 2,
-      column_type     = "string")
-    
-    output <- list(
-      call       = object[["call"]],
-      title      = "Robust Bayesian t-test",
-      summary    = summary
-    )
-    
-    class(output) <- "summary.RoBTT"
-    attr(output, "type") <- "models"
-    
-    return(output)
-    
-  }else if(substr(type,1,1) == "d"){
-    
-    components <- names(object$RoBTT[["inference"]])
-    parameters <- names(object$RoBTT[["posteriors"]])
-    
-    diagnostics <- BayesTools::ensemble_diagnostics_table(
-      models         = object[["models"]],
-      parameters     = parameters,
-      title          = "Diagnostics overview:",
-      footnotes      = .truncation_footnote(object),
-      warnings       = .collect_errors_and_warnings(object),
-      short_name     = short_name,
-      remove_spike_0 = remove_spike_0
-    )
-    
-    diagnostics <- BayesTools::add_column(
-      diagnostics,
-      column_title    = "Distribution",
-      column_values   = .get_distributions(object),
-      column_position = 2,
-      column_type     = "string")
-    
-    output <- list(
-      call        = object[["call"]],
-      title       = "Robust Bayesian t-test",
-      diagnostics = diagnostics
-    )
-    
-    class(output) <- "summary.RoBTT"
-    attr(output, "type") <- "diagnostics"
-    
-    return(output)
-    
-  }else if(substr(type, 1, 1) == "i"){
-    
-    output <- list(
-      call       = object[["call"]],
-      title      = "Robust Bayesian t-test",
-      models     = list()
-    )
-    
-    for(i in seq_along(object[["models"]])){
-      
-      summary  <- BayesTools::model_summary_table(
-        model          = object[["models"]][[i]],
-        short_name     = short_name,
-        remove_spike_0 = remove_spike_0
-      )
+  paste0(x$distribution,"(",params,")", support)
+}
 
-      estimates <- object[["models"]][[i]][["fit_summary"]]
-      attr(estimates, "footnotes") <- .truncation_footnote(object)
-      attr(estimates, "warnings")  <- object[["models"]][[i]][["warnings"]]
-      attr(estimates, "title")     <- "Parameter estimates:"
-      
-      output[["models"]][[i]] <- list(
-        summary   = summary,
-        estimates = estimates
-      )
-    }
-    
-    class(output) <- "summary.RoBTT"
-    attr(output, "type") <- "individual"
-    
-    return(output)
-    
-  }else{
-    stop(paste0("Unknown summary type: '", type, "'."))
+.model_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE,
+                         short=FALSE, remove_zero=FALSE) {
+  result <- data.frame(component="model", parameter=names(plan),
+                       family=unname(vapply(plan,function(m) m$family, "")),
+                       prior_prob=unname(weights))
+  for (id in c("mu","sigma2",names(.components))) {
+    result[[id]] <- vapply(plan, function(m) .law_name(m$laws[[id]],short,remove_zero), "")
   }
-}
-
-
-#' @title Prints summary object for 'RoBTT' method
-#'
-#' @param x a summary of a 'RoBTT' object
-#' @param ... additional arguments
-#'
-#'
-#' @return \code{print.summary.RoBTT} invisibly returns the print statement.
-#'
-#' @seealso [RoBTT()]
-#' @export
-print.summary.RoBTT <- function(x, ...){
-  
-  cat("Call:\n")
-  print(x[["call"]])
-  
-  cat("\n")
-  cat(x[["title"]])
-  
-  
-  if(attr(x, "type") == "ensemble"){
-    
-    cat("\n")
-    print(x[["components"]])
-    
-    cat("\n")
-    print(x[["estimates"]])
-    
-    if(!is.null(x[["estimates_group"]])){
-      cat("\n")
-      print(x[["estimates_group"]])
-    }
-    
-    if(!is.null(x[["estimates_conditional"]])){
-      cat("\n")
-      print(x[["estimates_conditional"]])
-    }
-    
-    return(invisible())
-    
-  }else if(attr(x, "type") == "models"){
-    
-    cat("\n")
-    print(x[["summary"]])
-    
-    return(invisible())
-    
-  }else if(attr(x, "type") == "diagnostics"){
-    
-    cat("\n")
-    print(x[["diagnostics"]])
-    
-    return(invisible())
-    
-  }else if(attr(x, "type") == "individual"){
-    
-    for(i in seq_along(x[["models"]])){
-      
-      if(i > 1){
-        cat("\n")
-      }
-      print(x[["models"]][[i]][["summary"]])
-      
-      cat("\n")
-      print(x[["models"]][[i]][["estimates"]])
-    }
-    
-    return(invisible())
+  if (!is.null(logml)) {
+    result$post_prob <- unname(posterior)
+    result$logml <- unname(logml)
+    result[[.bf_name(logBF,BF01)]] <- vapply(seq_along(plan), function(i) {
+      .bayes_factor(seq_along(plan)==i, weights, logml, logBF, BF01)
+    }, 0)
   }
+  result
 }
 
-
-#' @title Reports whether x is a 'RoBTT' object
-#'
-#' @param x an object to test
-#'
-#'
-#' @return \code{is.RoBTT} returns a boolean.
-#'
-#' @export
-is.RoBTT            <- function(x){
-  inherits(x, "RoBTT")
+check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
+                        prior_rho=prior("beta",list(1,1)),
+                        prior_nu=prior("exponential",list(1)),
+                        prior_delta_null=prior("point",list(0)),
+                        prior_rho_null=prior("point",list(.5)), prior_nu_null=prior_none(),
+                        prior_mu=NULL, prior_sigma2=NULL, truncation=NULL,
+                        models=FALSE, silent=FALSE) {
+  truncated <- .window(truncation, setup=TRUE)
+  if (truncated && missing(prior_nu)) prior_nu <- NULL
+  plan <- .plan(prior_delta,prior_rho,prior_nu,prior_delta_null,prior_rho_null,
+                prior_nu_null,prior_mu,prior_sigma2,truncated)
+  weights <- .weights(plan)
+  tables <- list(components=.inclusion_table(plan, weights))
+  if (.flag(models,"models")) tables$models <- .model_table(plan,weights)
+  out <- .summary_record(tables)
+  if (!.flag(silent,"silent")) print(out)
+  invisible(out)
 }
 
+# Public field names must not change with the session's printing options.
+.probability_labels <- function(probs) {
+  vapply(probs, format, "", trim=TRUE, digits=15L, scientific=0L, decimal.mark=".")
+}
 
+.estimates <- function(samples, probs, component) {
+  requested <- unique(c(.5,probs))
+  table <- BayesTools::bt_summary(samples, requested)
+  # Match numeric requests in their original order. Column formatting
+  # depends on scipen and a printed quantile is not a stable lookup key.
+  values <- table[3L + seq_along(requested)]
+  out <- data.frame(component=component, parameter=table$parameter,
+                    Mean=table$mean, SD=table$sd, Median=values[[1L]])
+  labels <- .probability_labels(probs)
+  for (j in seq_along(probs)) out[[paste0("CI_",labels[j])]] <- values[[match(probs[j],requested)]]
+  out
+}
 
-#' @title Interprets results of a 'RoBTT' model.
-#'
-#' @description \code{interpret} creates a brief textual summary
-#' of a fitted 'RoBTT' object.
-#'
-#' @inheritParams summary.RoBTT
-#'
-#'
-#' @return \code{interpret} returns a character.
-#'
-#' @export
-interpret           <- function(object){
-  
-  specification <- list(
-    list(
-      inference           = "Effect",
-      samples             = "delta",
-      inference_name      = "effect",
-      inference_BF_name   = "BF_10",
-      samples_name        = "delta"
-    ),
-    list(
-      inference           = "Heterogeneity",
-      samples             = "rho",
-      inference_name      = "heterogeneity",
-      inference_BF_name   = "BF^rho",
-      samples_name        = "rho"
-    ),
-    list(
-      inference           = "Outliers",
-      samples             = "nu",
-      inference_name      = "outliers",
-      inference_BF_name   = "BF^nu",
-      samples_name        = "nu",
-      samples_conditional = TRUE
-    )[]
-  )
-  specification <- specification[c(
-    any(names(object$RoBTT[["inference"]]) == "Effect"),
-    any(names(object$RoBTT[["inference"]]) == "Heterogeneity"),
-    any(names(object$RoBTT[["inference"]]) == "Outliers")
-  )]
-  
-  # the model-averaged degrees of freedom are infinite under the normal models,
-  # the conditional estimate is reported instead
-  samples    <- lapply(object$RoBTT[["posteriors"]], as.numeric)
-  samples$nu <- .nu_samples(object$RoBTT[["posteriors_conditional"]])[["nu"]]
+.summary_record <- function(tables, problems=NULL, removed=NULL) {
+  structure(c(tables,list(problems=problems,removed=removed)), class="summary.RoBTT")
+}
 
-  text <- BayesTools::interpret(
-    inference     = object$RoBTT[["inference"]],
-    samples       = samples,
-    specification = specification,
-    method        = "Robust Bayesian t-test"
-  )
-  
-  return(text)
+summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_estimates=FALSE,
+                          probs=c(.025,.975), logBF=FALSE, BF01=FALSE, short_name=FALSE,
+                          remove_spike_0=FALSE, ...) {
+  .require_fit(object)
+  .no_dots(...)
+  for (id in c("conditional","group_estimates","logBF","BF01","short_name","remove_spike_0")) {
+    .flag(get(id), id)
+  }
+  if (is.null(probs)) probs <- numeric()
+  if (!is.numeric(probs) || !is.null(dim(probs)) || any(!is.finite(probs) | probs<0 | probs>1) ||
+      anyDuplicated(.probability_labels(probs))) .tt_error("Use distinct probabilities between zero and one.")
+  choices <- c("ensemble","models","diagnostics","individual")
+  if (!is.character(type) || length(type)!=1L || is.na(pmatch(type, choices))) {
+    .tt_error("Use 'ensemble', 'models', 'individual' or 'diagnostics' for 'type'.")
+  }
+  type <- choices[pmatch(type,choices)]
+  if (conditional && type!="ensemble") .tt_error("Conditional estimates require 'type = \"ensemble\"'.")
+  tables <- list()
+  if (type=="models") {
+    tables$models <- .model_table(object$plan,object$prior_weight,object$posterior_weight,
+                                  object$logml,logBF,BF01,short_name,remove_spike_0)
+  } else if (type=="diagnostics") {
+    tables$diagnostics <- check_RoBTT(object)
+  } else if (type=="individual") {
+    results <- .results(object)
+    for (id in names(results)) {
+      quantities <- c(names(.components),"mu","sigma2","pooled_sigma",if (group_estimates) .groups)
+      draws <- BayesTools::bt_samples(results[[id]]$source,quantities)
+      tables[[id]] <- .estimates(draws,probs,paste0("model/",id))
+    }
+  } else {
+    tables$components <- .inclusion_table(object$plan,object$prior_weight,object$posterior_weight,
+                                          object$logml,logBF,BF01)
+    population <- .population(object)
+    tables$estimates <- .estimates(BayesTools::bt_samples(population,names(.components)),probs,"ensemble")
+    if (group_estimates) {
+      tables$estimates_group <- .estimates(BayesTools::bt_samples(population,.groups),probs,"group")
+    }
+    if (conditional) {
+      ids <- tables$components$parameter[tables$components$prior_prob>0]
+      if (length(ids)) tables$estimates_conditional <- do.call(rbind,lapply(ids,function(id) {
+        .estimates(BayesTools::bt_samples(population,id,event=id),probs,paste0("conditional/",id))
+      }))
+    }
+  }
+  .summary_record(tables, object$problems, object$observations$removed)
+}
+
+.tables <- function(x) Filter(is.data.frame, unclass(x))
+
+as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) {
+  tables <- .tables(x)
+  keys <- unique(unlist(lapply(tables,names)))
+  out <- do.call(rbind,lapply(tables,function(item) {
+    for (id in setdiff(keys,names(item))) item[[id]] <- NA
+    item[keys]
+  }))
+  rownames(out) <- row.names
+  out
+}
+
+print.summary.RoBTT <- function(x, digits=4L, ...) {
+  for (table in .tables(x)) print(table, row.names=FALSE, digits=digits, ...)
+  if (any(x$removed>0)) cat("Excluded observations by group", x$removed, "\n")
+  ids <- names(x$problems)[lengths(x$problems)>0]
+  if (length(ids)) cat("Sampling warnings in", paste(ids,collapse=", "), "- inspect check_RoBTT().\n")
+  invisible(x)
+}
+
+check_RoBTT <- function(fit) {
+  results <- .results(fit)
+  out <- lapply(names(results), function(id) {
+    model <- results[[id]]
+    d <- model$diagnostics
+    data.frame(component=paste0("diagnostics/",id), d$parameters, divergences=d$divergences,
+               at_max_depth=d$depth, logml=model$logml,
+               max_mcse_logml=model$bridge_mcse, min_overlap=model$overlap,
+               warnings=paste(fit$problems[[id]],collapse="\n"))
+  })
+  do.call(rbind,out)
+}
+
+interpret.RoBTT <- function(object, ...) {
+  .no_dots(...)
+  tab <- summary(object,conditional=TRUE)
+  describe <- function(i) {
+    id <- tab$components$parameter[i]
+    bf <- tab$components$BF10[i]
+    name <- tab$components$hypothesis[i]
+    mean <- tab$estimates$Mean[i]
+    if (id=="nu") {
+      conditional <- tab$estimates_conditional
+      mean <- conditional$Mean[conditional$parameter==id]
+      if (!length(mean)) mean <- NA_real_
+    }
+    sprintf("%s. Posterior inclusion probability %.3f. Inclusion BF10 %.3g. %s mean of %s %.3g.",
+            name,tab$components$post_prob[i],bf, if (id=="nu") "Conditional" else "Model-averaged", id, mean)
+  }
+  vapply(seq_len(nrow(tab$components)),describe,"")
 }
