@@ -98,8 +98,8 @@ test_that("interpret does not reverse meaning under reversed or custom hypothesi
   expect_true(grepl("did not test", txt_s, fixed = TRUE))
 })
 
-test_that("improper zero-variation posteriors and impossible one-sided summary stats are rejected", {
-  # Truncation removes all variation under default exponential(1) prior_sigma2 -> improper posterior.
+test_that("zero-variation groups, heavy Student ties, and impossible truncation summaries are rejected", {
+  # Truncation removing all variation emits the trimming warning and fails with RoBTT_input_error.
   expect_warning(
     expect_error(
       RoBTT(c(1, 1, 1, 1, 3), c(1, 1, 1, 1, 4), truncation = list(x = c(0, 2)),
@@ -108,30 +108,43 @@ test_that("improper zero-variation posteriors and impossible one-sided summary s
     ),
     "Truncation removed"
   )
-  # Different group means with Cauchy delta and zero within-group variation -> improper posterior.
+  # Zero within-group variation or < 2 retained observations are rejected across raw and summary paths.
   expect_error(
-    RoBTT(c(0, 0, 0), c(1, 1, 1), truncation = list(x = c(-5, 5)),
-          prior_rho = NULL, chains = 1L, iter = 300L, warmup = 150L, seed = 3L),
+    RoBTT(c(0, 0, 0), c(1, 1, 1), truncation = list(x = c(-5, 5)), prior_rho = NULL),
     class = "RoBTT_input_error"
   )
-  # Single group with 5 identical values under free Beta(1,1) rho and exponential(1) sigma2 -> improper.
   expect_error(
-    RoBTT(c(1, 1, 1, 1, 1), c(0, 1, 2, 3, 4), truncation = list(x = c(-5, 5)),
-          chains = 1L, iter = 300L, warmup = 150L, seed = 3L),
+    RoBTT(c(1, 1, 1, 1, 1), c(0, 1, 2, 3, 4), truncation = list(x = c(-5, 5))),
     class = "RoBTT_input_error"
   )
-  # An invgamma variance prior vanishes fast enough at zero to keep the posterior proper.
-  expect_warning(
-    ok_ig <- .quiet_fit(RoBTT(
-      c(1, 1, 1, 1, 3), c(1, 1, 1, 1, 4), truncation = list(x = c(0, 2)),
-      prior_rho = NULL, prior_sigma2 = prior("invgamma", list(2, 1)),
-      chains = 1L, iter = 350L, warmup = 200L, seed = 3L, convergence_checks = NULL
-    )),
-    "Truncation removed"
+  expect_error(
+    RoBTT(rep(0.1, 6), 1:6),
+    class = "RoBTT_input_error"
   )
-  expect_true(is.RoBTT(ok_ig))
+  expect_error(
+    RoBTT(c(0, 0), 1:3, truncation = list(x = c(0, Inf)), prior_delta = NULL),
+    class = "RoBTT_input_error"
+  )
+  expect_error(
+    RoBTT(rep(1, 6), c(2, 3, 1, 4, 2, 3), truncation = list(x = c(1, 7)),
+          prior_sigma2 = prior("invgamma", list(2, 1)),
+          prior_delta = prior("normal", list(0, 1))),
+    class = "RoBTT_input_error"
+  )
+  expect_error(
+    RoBTT(mean1 = 0.1, mean2 = 2, sd1 = 0, sd2 = 1, N1 = 6, N2 = 6, prior_nu = NULL),
+    class = "RoBTT_input_error"
+  )
+  expect_error(
+    RoBTT(mean1 = 0.1, mean2 = 2, sd1 = 1, sd2 = 1, N1 = 1, N2 = 6, prior_nu = NULL),
+    class = "RoBTT_input_error"
+  )
+  expect_error(
+    RoBTT(1, 1:5),
+    class = "RoBTT_input_error"
+  )
 
-  # One-sided truncation feasibility: max SD for N = 6 nonnegative values with mean 0.1 is sqrt(6)*0.1 = 0.24495.
+  # One-sided and finite-window truncation feasibility for summary statistics.
   expect_error(
     RoBTT(mean1 = 0.1, mean2 = 2, sd1 = 1, sd2 = 1, N1 = 6, N2 = 6,
           truncation = list(x = c(0, Inf)), prior_rho = NULL),
@@ -147,16 +160,6 @@ test_that("improper zero-variation posteriors and impossible one-sided summary s
           truncation = list(x = c(-Inf, 1)), prior_rho = NULL),
     class = "RoBTT_input_error"
   )
-  # Singleton group with valid mean inside one-sided window is accepted by .observations(),
-  # while a positive SD for a singleton is rejected.
-  obs1 <- .observations(NULL, NULL, 0.1, 2, 0, 1, 1, 6, list(x = c(0, Inf)))
-  expect_identical(obs1$N, c(1L, 6L))
-  expect_error(
-    RoBTT(mean1 = 0, mean2 = 2, sd1 = 10, sd2 = 1, N1 = 1, N2 = 6,
-          truncation = list(x = c(0, Inf)), prior_rho = NULL),
-    class = "RoBTT_input_error"
-  )
-
   # Exact finite-window feasibility: for N = 3 in [0, 1] with mean 0.5, max SD is 0.5 (0, 0.5, 1).
   expect_error(
     RoBTT(mean1 = 0.5, mean2 = 0.5, sd1 = 0.6, sd2 = 0.2, N1 = 3, N2 = 5,
@@ -166,73 +169,43 @@ test_that("improper zero-variation posteriors and impossible one-sided summary s
   obs_exact <- .observations(NULL, NULL, 0.5, 0.5, 0.5, 0.2, 3, 5, list(x = c(0, 1)))
   expect_equal(obs_exact$ss[1L], 0.5)
 
-  # Constant raw vectors with non-dyadic floats still yield exact zero ss and exact mean.
-  obs_const <- .observations(rep(0.1, 6), 1:6, NULL, NULL, NULL, NULL, NULL, NULL, NULL)
-  expect_identical(obs_const$ss[1L], 0)
-  expect_identical(obs_const$average[1L], 0.1)
-
-  # Student posterior propriety: nu -> 2 collapse, fixed-nu variance collapse, free-rho nu -> 2, heavy ties.
+  # Student heavy-tie domain limit (> 2/3 identical in either group refused; <= 2/3 accepted;
+  # Normal-only prior_nu = NULL still accepts heavy ties with positive variation).
   expect_error(
     RoBTT(c(0, 0, 0, 0, 1), c(0, 0, 0, 0, 2), prior_delta = NULL, prior_rho = NULL,
           prior_sigma2 = prior("invgamma", list(2, 1))),
     class = "RoBTT_input_error"
   )
   expect_error(
-    RoBTT(rep(0, 5), c(0, 0, 1), prior_delta = NULL, prior_rho = NULL,
-          prior_nu = prior("point", list(1)), prior_sigma2 = prior("exponential", list(1))),
-    class = "RoBTT_input_error"
-  )
-  expect_error(
-    RoBTT(rep(5, 6), c(3.1, 4.2, 5.5, 6.3, 4.8, 5.9, 7.1, 3.9),
-          prior_sigma2 = prior("invgamma", list(2, 1))),
+    RoBTT(c(0, 0, 0, 0.2), c(1, 1, 1, 1, 1.2), prior_rho = NULL,
+          prior_nu = prior("gamma", list(1.5, 1))),
     class = "RoBTT_input_error"
   )
   expect_error(
     RoBTT(c(rep(0, 7), 1), c(rep(0, 8), 2)),
     class = "RoBTT_input_error"
   )
-  # Below the tie threshold (18 of 30 tied), default Student ensemble is proper.
-  obs_t60 <- .observations(c(rep(0, 9), 1:6), c(rep(0, 9), 1:6),
-                           NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  expect_error(
+    RoBTT(c(3, 3, 3, 3, 3, 3, 4), c(2, 3, 1, 4, 2, 3, 5),
+          truncation = list(x = c(1, 7)), prior_nu = prior("exponential", list(1))),
+    class = "RoBTT_input_error"
+  )
+  # Up to 2/3 ties (9/15 = 60%, 3/5 = 60%, 2/3 = 66.7%) pass the Student tie guard.
   plan_def <- .plan(prior("cauchy", list(0, 1 / sqrt(2))), prior("beta", list(1, 1)),
                     prior("exponential", list(1)), prior("point", list(0)),
                     prior("point", list(0.5)), prior_none(), NULL, NULL, FALSE)
-  expect_silent(.check_posterior_propriety(obs_t60, plan_def))
-
-  # Truncation boundary degeneracy: variance collapse (N = 2), location escape (N = 3 + invgamma),
-  # and free-rho bounded-window escape (N = 6 + invgamma + Normal delta).
-  expect_error(
-    RoBTT(c(0, 0), 1:3, truncation = list(x = c(0, Inf)), prior_delta = NULL),
-    class = "RoBTT_input_error"
-  )
-  expect_error(
-    RoBTT(rep(0, 3), 1:3, truncation = list(x = c(0, Inf)), prior_rho = NULL,
-          prior_sigma2 = prior("invgamma", list(2, 1))),
-    class = "RoBTT_input_error"
-  )
-  expect_error(
-    RoBTT(rep(1, 6), c(2, 3, 1, 4, 2, 3), truncation = list(x = c(1, 7)),
-          prior_sigma2 = prior("invgamma", list(2, 1)),
-          prior_delta = prior("normal", list(0, 1))),
-    class = "RoBTT_input_error"
-  )
-
-  # Midpoint prior support and local density behavior: singular gamma(0.5,1) rejected,
-  # vanishing gamma(4,1) and disjoint uniform(0,0.5) accepted as proper.
-  expect_error(
-    RoBTT(c(0, 0), c(0, 0), prior_rho = NULL, prior_nu = NULL,
-          prior_mu = prior("gamma", list(0.5, 1)),
-          prior_sigma2 = prior("gamma", list(1.75, 1))),
-    class = "RoBTT_input_error"
-  )
-  obs_zero <- .observations(c(0, 0), c(0, 0), NULL, NULL, NULL, NULL, NULL, NULL, NULL)
-  plan_g4 <- .plan(NULL, NULL, NULL, prior("point", list(0)), prior("point", list(0.5)),
-                   prior_none(), prior("gamma", list(4, 1)), prior("exponential", list(1)), FALSE)
-  expect_silent(.check_posterior_propriety(obs_zero, plan_g4))
-  obs_one <- .observations(c(1, 1), c(1, 1), NULL, NULL, NULL, NULL, NULL, NULL, NULL)
-  plan_u <- .plan(NULL, NULL, NULL, prior("point", list(0)), prior("point", list(0.5)),
-                  prior_none(), prior("uniform", list(0, 0.5)), prior("exponential", list(1)), FALSE)
-  expect_silent(.check_posterior_propriety(obs_one, plan_u))
+  obs_t60 <- .observations(c(rep(0, 9), 1:6), c(rep(0, 9), 1:6),
+                           NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  expect_silent(.check_student_ties(obs_t60, plan_def))
+  obs_23 <- .observations(c(0, 0, 1), c(3, 3, 3, 4, 5),
+                          NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  expect_silent(.check_student_ties(obs_23, plan_def))
+  # Normal-only fit accepts > 2/3 ties cleanly because ss > 0 guarantees a bounded Normal likelihood.
+  norm_ok <- .quiet_fit(RoBTT(
+    c(0, 0, 0, 0, 1), c(0, 0, 0, 0, 2), prior_delta = NULL, prior_rho = NULL, prior_nu = NULL,
+    chains = 1L, iter = 350L, warmup = 200L, seed = 3L, convergence_checks = NULL
+  ))
+  expect_true(is.RoBTT(norm_ok))
 })
 
 test_that("character prior line types and abbreviated diagnostic types render cleanly", {

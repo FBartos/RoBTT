@@ -54,9 +54,10 @@ is.RoBTT(x)
 rho2logsdr
 }
 \arguments{
-\item{x1,x2}{Finite vectors of individual observations. Supply both groups or all six summary statistics.}
-\item{mean1,mean2,sd1,sd2,N1,N2}{Retained means, sample SDs and group sizes.
-For summary data omit Student alternatives by specifying \code{prior_nu=NULL}.}
+\item{x1,x2}{Finite vectors of individual observations (at least two retained observations
+with positive within-group variation in each group). Supply both groups or all six summary statistics.}
+\item{mean1,mean2,sd1,sd2,N1,N2}{Retained means, strictly positive sample SDs, and group sizes
+(each at least 2). For summary data omit Student alternatives by specifying \code{prior_nu=NULL}.}
 \item{truncation}{For a fit, a named list giving common bounds \code{x}, or separate
 \code{x1} and \code{x2} bounds. With individual observations, positive
 multiples of the common SD (\code{sigma}) or each group's SD
@@ -115,8 +116,12 @@ Let \eqn{v} be the reference variance. Group variances are
 average gives the squared pooled SD. For the Student model each scale
 equals its group SD times \eqn{\sqrt{(\nu-2)/\nu}}. A fixed law on
 excess degrees of freedom receives the same shift of two as a continuous
-one. Truncated Student probabilities use these same scales. A group
-with no within-group variation needs a proper variance prior.
+one. Truncated Student probabilities use these same scales. Each group
+must retain at least two observations with strictly positive within-group
+variation. For Student models, at most two-thirds of the retained
+observations in either group may share the same value (which bounds the
+Student likelihood and guarantees a proper posterior across all admitted
+priors; set \code{prior_nu = NULL} to fit Normal models only).
 }
 \value{
 \code{RoBTT} returns a locked fit with model declarations and joint

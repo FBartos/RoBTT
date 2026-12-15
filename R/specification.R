@@ -94,13 +94,13 @@
   removed <- integer(2L)
   if (is.null(x1) && is.null(x2) && !any(absent)) {
     bounds <- .window(truncation)
-    N <- c(.number(N1, "N1", 1, integer=TRUE), .number(N2, "N2", 1, integer=TRUE))
+    N <- c(.number(N1, "N1", 2, integer=TRUE), .number(N2, "N2", 2, integer=TRUE))
     average <- c(.number(mean1, "mean1"), .number(mean2, "mean2"))
     sds <- c(.number(sd1, "sd1", 0), .number(sd2, "sd2", 0))
-    if (any(N == 1L & sds > 0)) {
-      .tt_error("Supply 'sd = 0' when a group has a single observation.")
-    }
     ss <- (N - 1) * sds^2
+    if (any(sds <= 0) || any(ss <= 0)) {
+      .tt_error("Supply positive standard deviations ('sd1' and 'sd2') for both groups.")
+    }
     if (any(average < bounds[,1L] | average > bounds[,2L])) {
       .tt_error("The group means must be within the specified truncation windows.")
     }
@@ -137,8 +137,16 @@
     if (any(removed)) .tt_warn(sprintf("Truncation removed %d and %d observations from groups 1 and 2.",
                                        removed[1L], removed[2L]), "RoBTT_trimmed", counts=removed)
     N <- lengths(groups)
+    if (any(N < 2L)) {
+      bad <- which(N < 2L)[1L]
+      .tt_error(sprintf("Each group requires at least two retained observations (group %d has %d).", bad, N[bad]))
+    }
     average <- vapply(groups, function(x) if (all(x == x[1L])) x[1L] else mean(x), 0)
     ss <- vapply(groups, function(x) if (all(x == x[1L])) 0 else sum((x - mean(x))^2), 0)
+    if (any(ss <= 0)) {
+      bad <- which(ss <= 0)[1L]
+      .tt_error(sprintf("Group %d has no within-group variation in the retained observations. Each group requires positive variation.", bad))
+    }
   } else {
     .tt_error("Supply either 'x1' and 'x2' or both groups' means, standard deviations and sizes.")
   }
