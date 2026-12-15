@@ -33,6 +33,17 @@
   if (...length()) .tt_error("Unexpected extra arguments.")
 }
 
+.collect_dots <- function(...) {
+  dots <- list(...)
+  if (!length(dots)) return(list(is_JASP = FALSE))
+  if (is.null(names(dots)) || anyNA(names(dots)) || anyDuplicated(names(dots)) ||
+      !all(names(dots) %in% "is_JASP")) {
+    .tt_error("Unexpected extra arguments.")
+  }
+  if (is.null(dots$is_JASP)) return(list(is_JASP = FALSE))
+  list(is_JASP = .flag(dots$is_JASP, "is_JASP"))
+}
+
 .window <- function(truncation, groups = NULL, setup = FALSE) {
   if (is.null(truncation)) {
     if (setup) return(FALSE)

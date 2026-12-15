@@ -50,8 +50,25 @@ print.RoBTT <- function(x, ...) {
   paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
 }
 
-.inclusion_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE) {
-  do.call(rbind, lapply(names(.components), function(id) {
+.inclusion_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE,
+                             only_present=FALSE) {
+  ids <- names(.components)
+  if (only_present) {
+    present <- vapply(ids, function(id) {
+      any(vapply(plan, function(m) m$active[[id]], TRUE) & weights > 0)
+    }, TRUE)
+    ids <- ids[present]
+  }
+  if (!length(ids)) {
+    out <- data.frame(component=character(), parameter=character(), hypothesis=character(),
+                      n_models=integer(), prior_prob=numeric())
+    if (!is.null(logml)) {
+      out$post_prob <- numeric()
+      out[[.bf_name(logBF,BF01)]] <- numeric()
+    }
+    return(out)
+  }
+  do.call(rbind, lapply(ids, function(id) {
     active <- vapply(plan,function(m) m$active[[id]],TRUE)
     item <- data.frame(component="inclusion",parameter=id, hypothesis=.components[[id]],
                        n_models=sum(active), prior_prob=sum(weights[active]))
@@ -130,8 +147,16 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   out
 }
 
-.summary_record <- function(tables, problems=NULL, removed=NULL) {
-  structure(c(tables,list(problems=problems,removed=removed)), class="summary.RoBTT")
+.empty_estimates <- function(probs) {
+  out <- data.frame(component=character(), parameter=character(),
+                    Mean=numeric(), SD=numeric(), Median=numeric())
+  for (label in .probability_labels(probs)) out[[paste0("CI_",label)]] <- numeric()
+  out
+}
+
+.summary_record <- function(tables, problems=NULL, removed=NULL, call=NULL, title="Robust Bayesian t-test") {
+  structure(c(list(call=call, title=title), tables, list(problems=problems, removed=removed)),
+            class="summary.RoBTT")
 }
 
 summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_estimates=FALSE,
@@ -156,7 +181,7 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
     tables$models <- .model_table(object$plan,object$prior_weight,object$posterior_weight,
                                   object$logml,logBF,BF01,short_name,remove_spike_0)
   } else if (type=="diagnostics") {
-    tables$diagnostics <- check_RoBTT(object)
+    tables$diagnostics <- .diagnostics_table(object)
   } else if (type=="individual") {
     results <- .results(object)
     for (id in names(results)) {
@@ -166,9 +191,12 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
     }
   } else {
     tables$components <- .inclusion_table(object$plan,object$prior_weight,object$posterior_weight,
-                                          object$logml,logBF,BF01)
+                                          object$logml,logBF,BF01,only_present=TRUE)
     population <- .population(object)
-    tables$estimates <- .estimates(BayesTools::bt_samples(population,names(.components)),probs,"ensemble")
+    present <- tables$components$parameter
+    tables$estimates <- if (length(present)) {
+      .estimates(BayesTools::bt_samples(population,present),probs,"ensemble")
+    } else .empty_estimates(probs)
     if (group_estimates) {
       tables$estimates_group <- .estimates(BayesTools::bt_samples(population,.groups),probs,"group")
     }
@@ -179,7 +207,7 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
       }))
     }
   }
-  .summary_record(tables, object$problems, object$observations$removed)
+  .summary_record(tables, object$problems, object$observations$removed, call=object$call)
 }
 
 .tables <- function(x) Filter(is.data.frame, unclass(x))
@@ -188,7 +216,7 @@ as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) 
   tables <- .tables(x)
   keys <- unique(unlist(lapply(tables,names)))
   out <- do.call(rbind,lapply(tables,function(item) {
-    for (id in setdiff(keys,names(item))) item[[id]] <- NA
+    for (id in setdiff(keys,names(item))) item[[id]] <- rep(NA, nrow(item))
     item[keys]
   }))
   rownames(out) <- row.names
@@ -203,7 +231,7 @@ print.summary.RoBTT <- function(x, digits=4L, ...) {
   invisible(x)
 }
 
-check_RoBTT <- function(fit) {
+.diagnostics_table <- function(fit) {
   results <- .results(fit)
   out <- lapply(names(results), function(id) {
     model <- results[[id]]
@@ -216,21 +244,76 @@ check_RoBTT <- function(fit) {
   do.call(rbind,out)
 }
 
-interpret.RoBTT <- function(object, ...) {
-  .no_dots(...)
-  tab <- summary(object,conditional=TRUE)
-  describe <- function(i) {
-    id <- tab$components$parameter[i]
-    bf <- tab$components$BF10[i]
-    name <- tab$components$hypothesis[i]
-    mean <- tab$estimates$Mean[i]
-    if (id=="nu") {
-      conditional <- tab$estimates_conditional
-      mean <- conditional$Mean[conditional$parameter==id]
-      if (!length(mean)) mean <- NA_real_
-    }
-    sprintf("%s. Posterior inclusion probability %.3f. Inclusion BF10 %.3g. %s mean of %s %.3g.",
-            name,tab$components$post_prob[i],bf, if (id=="nu") "Conditional" else "Model-averaged", id, mean)
+check_RoBTT <- function(fit) {
+  .require_fit(fit)
+  probs <- fit$problems
+  msgs <- unlist(lapply(seq_along(probs), function(i) {
+    if (length(probs[[i]])) sprintf("Model (%d): %s", i, probs[[i]])
+  }), use.names=FALSE)
+  for (msg in msgs) {
+    .tt_warn(msg, "RoBTT_check_warning")
   }
-  vapply(seq_len(nrow(tab$components)),describe,"")
+  invisible(if (length(msgs)) msgs else NULL)
+}
+
+.format_bf_value <- function(log_bf) {
+  bf <- exp(log_bf)
+  digits <- if (bf < 1) 3L else 2L
+  if (is.finite(bf) && round(bf, digits) != 0) {
+    return(format(round(bf, digits), nsmall=digits, trim=TRUE))
+  }
+  if (bf < 1) {
+    inv <- exp(-log_bf)
+    if (is.finite(inv)) paste0("1/", format(round(inv), scientific=FALSE, trim=TRUE))
+    else paste0("exp(", format(log_bf, digits=4, trim=TRUE), ")")
+  } else {
+    paste0("exp(", format(log_bf, digits=4, trim=TRUE), ")")
+  }
+}
+
+.interpret_bf_phrase <- function(log_bf, label, symbol) {
+  if (!is.finite(log_bf)) {
+    return(sprintf("no hypothesis test for the %s", label))
+  }
+  if (isTRUE(all.equal(log_bf, 0))) {
+    phrase <- sprintf("no evidence for or against the %s", label)
+  } else {
+    strength <- if (abs(log_bf) > log(10)) "strong" else if (abs(log_bf) > log(3)) "moderate" else "weak"
+    direction <- if (log_bf > 0) "in favor of" else "against"
+    phrase <- sprintf("%s evidence %s the %s", strength, direction, label)
+  }
+  sprintf("%s, %s = %s", phrase, symbol, .format_bf_value(log_bf))
+}
+
+interpret.RoBTT <- function(object, ...) {
+  .require_fit(object)
+  .no_dots(...)
+  tab <- summary(object, conditional=TRUE, logBF=TRUE, probs=c(.025, .975))
+  if (!nrow(tab$components)) {
+    return("Robust Bayesian t-test contains no tested alternative hypotheses.")
+  }
+  labels <- c(delta="effect", rho="heterogeneity", nu="outliers")
+  symbols <- c(delta="BF_10", rho="BF^rho", nu="BF^nu")
+  sentences <- vapply(seq_len(nrow(tab$components)), function(i) {
+    id <- tab$components$parameter[i]
+    log_bf <- tab$components$log_BF10[i]
+    bf_part <- .interpret_bf_phrase(log_bf, labels[[id]], symbols[[id]])
+    is_cond <- identical(id, "nu")
+    est_tbl <- if (is_cond) tab$estimates_conditional else tab$estimates
+    row <- est_tbl[est_tbl$parameter == id, , drop=FALSE]
+    kind <- if (is_cond) "conditional" else "model-averaged"
+    if (nrow(row) && is.finite(row$Mean[1L])) {
+      est_part <- sprintf(
+        "with mean %s estimate %s = %s, 95%% CI [%s, %s]",
+        kind, id,
+        format(round(row$Mean[1L], 3L), nsmall=3L, trim=TRUE),
+        format(round(row[["CI_0.025"]][1L], 3L), nsmall=3L, trim=TRUE),
+        format(round(row[["CI_0.975"]][1L], 3L), nsmall=3L, trim=TRUE)
+      )
+      sprintf("Robust Bayesian t-test found %s, %s.", bf_part, est_part)
+    } else {
+      sprintf("Robust Bayesian t-test found %s.", bf_part)
+    }
+  }, "")
+  paste(sentences, collapse=" ")
 }

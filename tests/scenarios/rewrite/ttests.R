@@ -43,7 +43,7 @@ for (case in names(cases)) {
   print(models[c("parameter","family","logml","post_prob","BF10")])
   overall <- summary(fit,conditional=TRUE,group_estimates=TRUE)
   print(overall)
-  diagnostics <- check_RoBTT(fit)
+  diagnostics <- summary(fit,type="diagnostics")$diagnostics
   print(unique(diagnostics[c("component","divergences","max_mcse_logml")]))
   bf <- inclusion[[case]]
   means <- estimates[[case]]

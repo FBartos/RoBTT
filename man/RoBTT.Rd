@@ -106,7 +106,8 @@ detailed bridge records while retaining the joint posterior. Neither stores an e
 \item{max_Rhat,min_ESS}{Maximum rank-based R-hat and minimum bulk effective sample size.}
 \item{name}{Option name, currently \code{"max_cores"}.}
 \item{x}{Object to inspect.}
-\item{...}{Named option settings in \code{RoBTT.options}. No extra fitting arguments.}
+\item{...}{Named option settings in \code{RoBTT.options}, or optional
+\code{is_JASP} flag in \code{RoBTT}.}
 }
 \details{
 Let \eqn{v} be the reference variance. Group variances are

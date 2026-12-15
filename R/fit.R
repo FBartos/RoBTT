@@ -95,7 +95,7 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
 }
 environment(.load_worker) <- baseenv()
 
-.fit_models <- function(plan, obs, settings, subset=seq_along(plan), previous=NULL) {
+.fit_models <- function(plan, obs, settings, subset=seq_along(plan), previous=NULL, is_JASP=FALSE) {
   if (!length(subset)) return(list())
   base <- if (is.null(settings$seed)) sample.int(.Machine$integer.max,1L) else settings$seed
   jobs <- lapply(subset, function(i) {
@@ -108,7 +108,17 @@ environment(.load_worker) <- baseenv()
     list(model=plan[[i]], seed=as.integer(seed))
   })
   workers <- if (settings$parallel) min(length(jobs), RoBTT.get_option("max_cores")) else 1L
-  if (workers==1L) return(lapply(jobs,.sample_candidate,obs=obs,settings=settings))
+  if (workers==1L) {
+    start_fn <- if (isTRUE(is_JASP)) get0("startProgressbar", mode="function")
+    tick_fn <- if (isTRUE(is_JASP)) get0("progressbarTick", mode="function")
+    if (is.function(start_fn)) do.call(start_fn, list(length(jobs)))
+    out <- vector("list", length(jobs))
+    for (k in seq_along(jobs)) {
+      out[[k]] <- .sample_candidate(jobs[[k]], obs=obs, settings=settings)
+      if (is.function(tick_fn)) do.call(tick_fn, list())
+    }
+    return(out)
+  }
   cl <- parallel::makePSOCKcluster(workers)
   on.exit(parallel::stopCluster(cl))
   parallel::clusterCall(cl, .load_worker, .libPaths())
@@ -166,7 +176,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
                   chains=4, iter=10000, warmup=5000, thin=1, parallel=FALSE,
                   control=set_control(), convergence_checks=set_convergence_checks(),
                   save="all", seed=NULL, silent=TRUE, ...) {
-  .no_dots(...)
+  dots <- .collect_dots(...)
   obs <- .observations(x1,x2,mean1,mean2,sd1,sd2,N1,N2,truncation)
   truncated <- any(is.finite(obs$window))
   if (truncated && missing(prior_nu)) prior_nu <- NULL
@@ -179,7 +189,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
     .tt_error("Use a proper 'prior_sigma2' when a group has no within-group variation.")
   }
   settings <- .settings(chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent)
-  results <- .fit_models(plan,obs,settings)
+  results <- .fit_models(plan,obs,settings,is_JASP=dots$is_JASP)
   names(results) <- names(plan)
   .assemble(match.call(), obs, plan, .weights(plan), results, settings)
 }
@@ -188,7 +198,7 @@ update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=N
                          iter=NULL, warmup=NULL, thin=NULL, parallel=NULL, control=NULL,
                          convergence_checks=NULL, save=NULL, seed=NULL, silent=NULL, ...) {
   .require_fit(object)
-  .no_dots(...)
+  dots <- .collect_dots(...)
   .flag(refit_failed,"refit_failed")
   old <- object$settings
   supplied <- list(chains=chains, iter=iter, warmup=warmup, thin=thin, parallel=parallel,
@@ -226,7 +236,7 @@ update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=N
   }
   if (length(refit)) {
     results[refit] <- .fit_models(object$plan, object$observations, settings, refit,
-                                  previous=if (!full) results)
+                                  previous=if (!full) results, is_JASP=dots$is_JASP)
   }
   .assemble(object$call, object$observations, object$plan, weights, results, settings)
 }

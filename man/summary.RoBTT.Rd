@@ -67,7 +67,8 @@ A pure weight update preserves the draws and marginal likelihoods.}
 \code{convergence_checks = NULL} disables additional convergence thresholds.
 An upgrade from compact to full storage needs a fresh fit of every component.
 Supply a seed or sampling control for that refit.}
-\item{...}{Further print arguments. Other methods take no additional settings.}
+\item{...}{Further print arguments, or optional \code{is_JASP} flag in
+\code{update}. Other methods take no additional settings.}
 }
 \details{
 The estimator uses complete weighted populations. If model weights are
@@ -86,8 +87,11 @@ has zero prior mass the Bayes factor is undefined.
 a two-column numeric matrix with source rows or a resampled projection.
 Summaries contain full-precision tables and support long data frame coercion.
 \code{coef} returns averaged delta and rho. Prints return their input invisibly.
-\code{check_RoBTT} returns a data frame of diagnostics. \code{interpret}
-returns text and \code{update} returns a new fit. Old fits fail with
+\code{check_RoBTT} emits and invisibly returns recorded warning messages (or
+\code{NULL} when none exist); use \code{summary(fit, type = "diagnostics")} for
+the full parameter diagnostic table. \code{interpret} returns a single scalar
+narrative string covering the components present in the ensemble, and
+\code{update} returns a new fit. Old fits fail with
 \code{RoBTT_refit_required}. Inputs fail with \code{RoBTT_input_error}.
 Sampling warnings carry \code{RoBTT_diagnostic} and include model-specific
 details in their \code{issues} field.
