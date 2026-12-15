@@ -145,14 +145,18 @@ prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
 .normalize_lty <- function(x) {
   valid <- c("blank","solid","dashed","dotted","dotdash","longdash","twodash")
   convert <- function(el) {
-    if (is.numeric(el) && is.finite(el) && el == floor(el) && el >= 0 && el <= 6) {
-      return(valid[as.integer(el) + 1L])
+    if (is.numeric(el) && is.finite(el) && el == floor(el) && el >= 0 && el <= .Machine$integer.max) {
+      k <- as.integer(el)
+      return(if (k == 0L) "blank" else valid[((k - 1L) %% 6L) + 2L])
     }
-    if (is.character(el) && !is.na(el) && el %in% valid) return(el)
-    .tt_error("Use valid line types (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+    if (is.character(el) && !is.na(el) &&
+        (el %in% valid || grepl("^[1-9A-Fa-f]{2}([1-9A-Fa-f]{2}){0,3}$", el))) {
+      return(el)
+    }
+    .tt_error("Use valid line types (nonnegative integers, named line types, or 2-8 digit hex dash patterns).")
   }
   if (!length(x) || (!is.numeric(x) && !is.character(x))) {
-    .tt_error("Use valid line types (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+    .tt_error("Use valid line types (nonnegative integers, named line types, or 2-8 digit hex dash patterns).")
   }
   vapply(as.list(x), convert, "")
 }

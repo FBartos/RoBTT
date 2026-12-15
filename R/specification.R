@@ -96,23 +96,30 @@
     bounds <- .window(truncation)
     N <- c(.number(N1, "N1", 1, integer=TRUE), .number(N2, "N2", 1, integer=TRUE))
     average <- c(.number(mean1, "mean1"), .number(mean2, "mean2"))
-    ss <- (N - 1) * c(.number(sd1, "sd1", 0), .number(sd2, "sd2", 0))^2
+    sds <- c(.number(sd1, "sd1", 0), .number(sd2, "sd2", 0))
+    if (any(N == 1L & sds > 0)) {
+      .tt_error("Supply 'sd = 0' when a group has a single observation.")
+    }
+    ss <- (N - 1) * sds^2
     if (any(average < bounds[,1L] | average > bounds[,2L])) {
       .tt_error("The group means must be within the specified truncation windows.")
     }
     tol <- 1 + 1e-12
+    incompat <- "The supplied standard deviations are incompatible with the truncation windows (check for rounded means or SDs)."
     for (g in seq_len(2L)) {
       lo <- bounds[g, 1L]
       hi <- bounds[g, 2L]
-      if (is.finite(lo) && ss[g] > N[g] * (N[g] - 1) * (average[g] - lo)^2 * tol) {
-        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
-      }
-      if (is.finite(hi) && ss[g] > N[g] * (N[g] - 1) * (hi - average[g])^2 * tol) {
-        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
-      }
-      if (is.finite(lo) && is.finite(hi) &&
-          ss[g] > N[g] * (hi - average[g]) * (average[g] - lo) * tol) {
-        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
+      if (is.finite(lo) && is.finite(hi)) {
+        width <- hi - lo
+        p <- min(average[g] - lo, hi - average[g]) / width
+        k <- floor(N[g] * p)
+        r <- N[g] * p - k
+        ss_max <- width^2 * (k * (N[g] * (1 - 2 * p) + k) + (N[g] - 1) * r^2) / N[g]
+        if (ss[g] > ss_max * tol) .tt_error(incompat)
+      } else if (is.finite(lo)) {
+        if (ss[g] > N[g] * (N[g] - 1) * (average[g] - lo)^2 * tol) .tt_error(incompat)
+      } else if (is.finite(hi)) {
+        if (ss[g] > N[g] * (N[g] - 1) * (hi - average[g])^2 * tol) .tt_error(incompat)
       }
     }
   } else if (all(absent) && !is.null(x1) && !is.null(x2)) {
@@ -130,8 +137,8 @@
     if (any(removed)) .tt_warn(sprintf("Truncation removed %d and %d observations from groups 1 and 2.",
                                        removed[1L], removed[2L]), "RoBTT_trimmed", counts=removed)
     N <- lengths(groups)
-    average <- vapply(groups, mean, 0)
-    ss <- vapply(groups, function(x) sum((x-mean(x))^2), 0)
+    average <- vapply(groups, function(x) if (all(x == x[1L])) x[1L] else mean(x), 0)
+    ss <- vapply(groups, function(x) if (all(x == x[1L])) 0 else sum((x - mean(x))^2), 0)
   } else {
     .tt_error("Supply either 'x1' and 'x2' or both groups' means, standard deviations and sizes.")
   }

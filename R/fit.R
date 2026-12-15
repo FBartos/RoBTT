@@ -164,7 +164,7 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
-.variance_zero_exponent <- function(law) {
+.zero_density_exponent <- function(law) {
   if (law$lower > 0 || law$distribution %in% c("invgamma", "lognormal")) return(Inf)
   if (law$distribution == "gamma") return(law$parameters$shape - 1)
   if (law$distribution == "beta") return(law$parameters$alpha - 1)
@@ -179,48 +179,357 @@ is.RoBTT <- function(x) {
     if (law$distribution == "beta") return(law$parameters$beta - 1)
     return(0)
   }
-  if (law$lower > 0 || law$distribution %in% c("invgamma", "lognormal")) return(Inf)
-  if (law$distribution == "beta") return(law$parameters$alpha - 1)
-  if (law$distribution == "gamma") return(law$parameters$shape - 1)
-  0
+  .zero_density_exponent(law)
 }
 
-.delta_tail_exponent <- function(law, diff) {
+# Local mass exponent b such that P(|X - target| <= s) ~ s^b as s -> 0+.
+# Returns Inf when target is outside the closed support or density vanishes faster than any power.
+.local_mass_exponent <- function(law, target) {
+  if (target < law$lower || target > law$upper) return(Inf)
+  if (law$distribution == "point") return(if (target == law$lower) 0 else Inf)
+  if (law$distribution %in% c("invgamma", "lognormal")) {
+    return(if (target == 0) Inf else 1)
+  }
+  if (law$distribution == "gamma") {
+    return(if (target == 0) law$parameters$shape else 1)
+  }
+  if (law$distribution == "beta") {
+    if (target == 0) return(law$parameters$alpha)
+    if (target == 1) return(law$parameters$beta)
+    return(1)
+  }
+  1
+}
+
+.single_group_mu_exponent <- function(mu_law, delta_law, target, group) {
+  if (delta_law$distribution == "point" && delta_law$lower == 0) {
+    return(.local_mass_exponent(mu_law, target))
+  }
+  if (group == 1L) {
+    if (delta_law$lower >= 0 && target > mu_law$upper) return(Inf)
+    if (delta_law$upper <= 0 && target < mu_law$lower) return(Inf)
+    if (delta_law$lower >= 0 && target == mu_law$upper) return(.local_mass_exponent(mu_law, target))
+    if (delta_law$upper <= 0 && target == mu_law$lower) return(.local_mass_exponent(mu_law, target))
+  } else {
+    if (delta_law$lower >= 0 && target < mu_law$lower) return(Inf)
+    if (delta_law$upper <= 0 && target > mu_law$upper) return(Inf)
+    if (delta_law$lower >= 0 && target == mu_law$lower) return(.local_mass_exponent(mu_law, target))
+    if (delta_law$upper <= 0 && target == mu_law$upper) return(.local_mass_exponent(mu_law, target))
+  }
+  1
+}
+
+.tail_exponent <- function(law, dir) {
+  if (law$distribution == "flat") return(0)
   if (law$distribution == "point") return(Inf)
-  if ((diff > 0 && is.finite(law$upper)) || (diff < 0 && is.finite(law$lower))) return(Inf)
+  if ((dir > 0 && is.finite(law$upper)) || (dir < 0 && is.finite(law$lower))) return(Inf)
   if (law$distribution == "cauchy") return(2)
   if (law$distribution == "t") return(law$parameters$df + 1)
+  if (law$distribution == "invgamma") return(law$parameters$shape + 1)
   Inf
 }
 
+.can_cross_bound <- function(mu_law, delta_law, group, bound, is_lower) {
+  delta_zero <- delta_law$distribution == "point" && delta_law$lower == 0
+  if (is_lower) {
+    if (mu_law$lower < bound) return(TRUE)
+    if (delta_zero) return(FALSE)
+    if (group == 1L) delta_law$upper > 0 else delta_law$lower < 0
+  } else {
+    if (mu_law$upper > bound) return(TRUE)
+    if (delta_zero) return(FALSE)
+    if (group == 1L) delta_law$lower < 0 else delta_law$upper > 0
+  }
+}
+
+.student_v_diverges <- function(p_at_min, m_away, e_fixed, e_edge) {
+  if (p_at_min < -1) return(TRUE)
+  if (p_at_min > -1) return(FALSE)
+  e_fixed || m_away == 0L || (is.finite(e_edge) && e_edge <= 0)
+}
+
+.check_student_propriety <- function(obs, m, v_exp) {
+  y1 <- obs$groups[[1L]]
+  y2 <- obs$groups[[2L]]
+  N1 <- obs$N[1L]
+  N2 <- obs$N[2L]
+  N <- N1 + N2
+  u1 <- unique(y1); k1 <- tabulate(match(y1, u1))
+  u2 <- unique(y2); k2 <- tabulate(match(y2, u2))
+  y_all <- c(y1, y2)
+  u_all <- unique(y_all); k_all <- tabulate(match(y_all, u_all))
+
+  e_law <- m$laws$nu
+  e_fixed <- e_law$distribution == "point"
+  e_exp <- if (e_fixed) Inf else .zero_density_exponent(e_law)
+  e_edge <- if (e_law$lower > 0) 0 else e_exp
+  nu_min <- 2 + e_law$lower
+  mu_law <- m$laws$mu
+  delta_law <- m$laws$delta
+  rho_law <- m$laws$rho
+  delta_fixed <- delta_law$distribution == "point"
+  delta_zero <- delta_fixed && delta_law$lower == 0
+
+  nu_bad <- FALSE
+  v_bad <- FALSE
+
+  # Direction S1: excess degrees of freedom (nu - 2) -> 0 with sigma2 fixed.
+  if (is.finite(e_exp)) {
+    # S1a/S1b: common-scale collapse with rho fixed in interior.
+    if (delta_zero) {
+      cand <- which(3 * k_all >= 2 * (N + e_exp + 1))
+      for (idx in cand) {
+        b_mu <- .local_mass_exponent(mu_law, u_all[idx])
+        if (is.finite(b_mu) && e_exp + b_mu / 2 + (N - k_all[idx]) - k_all[idx] / 2 <= -1) {
+          nu_bad <- TRUE
+          break
+        }
+      }
+    } else {
+      # Single-group concentration (always available if one group has heavy ties).
+      for (g in 1:2) {
+        ug <- if (g == 1L) u1 else u2
+        kg <- if (g == 1L) k1 else k2
+        cand <- which(3 * kg >= 2 * (N + e_exp + 1))
+        for (idx in cand) {
+          b_mu <- .single_group_mu_exponent(mu_law, delta_law, ug[idx], g)
+          if (is.finite(b_mu) && e_exp + b_mu / 2 + (N - kg[idx]) - kg[idx] / 2 <= -1) {
+            nu_bad <- TRUE
+            break
+          }
+        }
+        if (nu_bad) break
+      }
+      # Simultaneous two-group concentration at (c1, c2).
+      if (!nu_bad) {
+        need <- (2 / 3) * (N + e_exp + 1)
+        idx1 <- which(k1 + max(k2) >= need)
+        idx2 <- which(k2 + max(k1) >= need)
+        for (i1 in idx1) {
+          for (i2 in idx2) {
+            ktot <- k1[i1] + k2[i2]
+            if (ktot < need) next
+            diff <- u2[i2] - u1[i1]
+            if (delta_fixed) {
+              if (sign(diff) != sign(delta_law$lower)) next
+              b_delta <- 1
+            } else if (diff == 0) {
+              b_delta <- .local_mass_exponent(delta_law, 0)
+            } else if (diff > 0) {
+              b_delta <- if (delta_law$upper > 0) 1 else Inf
+            } else {
+              b_delta <- if (delta_law$lower < 0) 1 else Inf
+            }
+            b_mu <- .local_mass_exponent(mu_law, 0.5 * (u1[i1] + u2[i2]))
+            if (is.finite(b_mu) && is.finite(b_delta) &&
+                e_exp + (b_mu + b_delta) / 2 + (N - ktot) - ktot / 2 <= -1) {
+              nu_bad <- TRUE
+              break
+            }
+          }
+          if (nu_bad) break
+        }
+      }
+    }
+    # S1c: excess nu -> 0 and free rho -> boundary simultaneously (sigma2 fixed).
+    if (!nu_bad) {
+      d_cost <- if (delta_zero) 0 else if (delta_fixed) Inf else .local_mass_exponent(delta_law, 0) / 2
+      if (is.finite(d_cost)) {
+        for (g in 1:2) {
+          r_exp <- .rho_boundary_exponent(rho_law, g)
+          if (!is.finite(r_exp)) next
+          ug <- if (g == 1L) u1 else u2
+          kg <- if (g == 1L) k1 else k2
+          Ng <- obs$N[g]
+          cand <- which(3 * kg >= 2 * (Ng + e_exp + r_exp + d_cost + 2))
+          for (idx in cand) {
+            b_mu <- .single_group_mu_exponent(mu_law, delta_law, ug[idx], g)
+            if (is.finite(b_mu) &&
+                e_exp + r_exp + 1 + b_mu / 2 + d_cost + (Ng - kg[idx]) - kg[idx] / 2 <= -1) {
+              nu_bad <- TRUE
+              break
+            }
+          }
+          if (nu_bad) break
+        }
+      }
+    }
+  }
+
+  # Direction S2: variance sigma2 -> 0 with nu >= nu_min.
+  if (is.finite(v_exp)) {
+    # S2a: same-point concentration with rho fixed in interior.
+    cand <- which((1 + nu_min) * k_all >= N * nu_min + 2 * v_exp + 2)
+    for (idx in cand) {
+      b_mu <- .local_mass_exponent(mu_law, u_all[idx])
+      m_away <- N - k_all[idx]
+      p_min <- v_exp + b_mu / 2 - k_all[idx] / 2 + m_away * nu_min / 2
+      if (is.finite(b_mu) && .student_v_diverges(p_min, m_away, e_fixed, e_edge)) {
+        v_bad <- TRUE
+        break
+      }
+    }
+    # S2a': distinct-point concentration requiring |delta| -> Inf.
+    if (!v_bad && !delta_fixed) {
+      d_pos <- .tail_exponent(delta_law, 1)
+      d_neg <- .tail_exponent(delta_law, -1)
+      d_min <- min(d_pos, d_neg)
+      if (is.finite(d_min)) {
+        need <- (N * nu_min + 2 * v_exp + d_min + 2) / (1 + nu_min)
+        idx1 <- which(k1 + max(k2) >= need)
+        idx2 <- which(k2 + max(k1) >= need)
+        for (i1 in idx1) {
+          for (i2 in idx2) {
+            if (u1[i1] == u2[i2]) next
+            ktot <- k1[i1] + k2[i2]
+            if (ktot < need) next
+            d_tail <- .tail_exponent(delta_law, u2[i2] - u1[i1])
+            b_mu <- .local_mass_exponent(mu_law, 0.5 * (u1[i1] + u2[i2]))
+            m_away <- N - ktot
+            p_min <- v_exp + (b_mu + d_tail) / 2 - ktot / 2 + m_away * nu_min / 2
+            if (is.finite(b_mu) && is.finite(d_tail) &&
+                .student_v_diverges(p_min, m_away, e_fixed, e_edge)) {
+              v_bad <- TRUE
+              break
+            }
+          }
+          if (v_bad) break
+        }
+      }
+    }
+    # S2b: single-group variance collapse via free rho -> boundary.
+    if (!v_bad) {
+      for (g in 1:2) {
+        r_exp <- .rho_boundary_exponent(rho_law, g)
+        if (!is.finite(r_exp)) next
+        ug <- if (g == 1L) u1 else u2
+        kg <- if (g == 1L) k1 else k2
+        Ng <- obs$N[g]
+        cand <- which((1 + nu_min) * kg >= Ng * nu_min + 2 * (v_exp + r_exp + 2))
+        for (idx in cand) {
+          b_mu <- .single_group_mu_exponent(mu_law, delta_law, ug[idx], g)
+          m_away <- Ng - kg[idx]
+          p_min <- v_exp + r_exp + 1 + b_mu / 2 - kg[idx] / 2 + m_away * nu_min / 2
+          if (is.finite(b_mu) && .student_v_diverges(p_min, m_away, e_fixed, e_edge)) {
+            v_bad <- TRUE
+            break
+          }
+        }
+        if (v_bad) break
+      }
+    }
+  }
+
+  if (nu_bad && v_bad) {
+    .tt_error(paste(
+      "Tied observations induce an improper Student posterior across both the degrees-of-freedom",
+      "and variance boundaries. Set 'prior_nu = NULL', or bound both 'prior_nu' and 'prior_sigma2' away from zero."
+    ))
+  }
+  if (nu_bad) {
+    .tt_error(paste(
+      "Tied observations induce an improper Student posterior as the degrees of freedom approach 2.",
+      "Set 'prior_nu = NULL' or supply a 'prior_nu' bounded away from zero."
+    ))
+  }
+  if (v_bad) {
+    .tt_error(paste(
+      "Tied observations induce an improper Student posterior under the model's variance prior.",
+      "Set 'prior_nu = NULL', supply a 'prior_sigma2' that vanishes at zero (such as 'invgamma' or 'lognormal'),",
+      "or set a positive lower truncation bound on 'prior_sigma2'."
+    ))
+  }
+  invisible(NULL)
+}
+
 .check_posterior_propriety <- function(obs, plan) {
-  if (!any(obs$ss == 0)) return(invisible(NULL))
-  msg <- paste(
+  msg_bound <- paste(
+    "All retained observations in a group lie on a truncation boundary, inducing a degenerate",
+    "truncated Normal likelihood. Verify the observations and truncation bounds or remove truncation."
+  )
+  msg_var <- paste(
     "Zero within-group variation in the retained observations induces an improper posterior",
-    "under the supplied 'prior_sigma2'. Supply a variance prior that vanishes at zero",
+    "under the model's variance prior. Supply a 'prior_sigma2' that vanishes at zero",
     "(such as 'invgamma' or 'lognormal') or set a strictly positive lower truncation bound."
   )
+  at_lo <- (obs$ss == 0) & (obs$average == obs$window[, 1L])
+  at_hi <- (obs$ss == 0) & (obs$average == obs$window[, 2L])
+  at_bound <- at_lo | at_hi
+
   for (m in plan) {
-    v_exp <- .variance_zero_exponent(m$laws$sigma2)
+    v_exp <- .zero_density_exponent(m$laws$sigma2)
+    if (m$family == "student") {
+      .check_student_propriety(obs, m, v_exp)
+      next
+    }
+    if (!any(obs$ss == 0)) next
+
+    # Truncated Normal boundary degeneracy when group mean can step outside the window.
+    if (any(at_bound)) {
+      can_cross <- vapply(1:2, function(g) {
+        if (!at_bound[g]) return(FALSE)
+        .can_cross_bound(m$laws$mu, m$laws$delta, g,
+                         if (at_lo[g]) obs$window[g, 1L] else obs$window[g, 2L], at_lo[g])
+      }, logical(1))
+      dirs <- ifelse(at_lo, -1, 1)
+      if (all(can_cross)) {
+        if (is.finite(v_exp) && v_exp <= sum(obs$N) - 1) .tt_error(msg_bound)
+        if (dirs[1L] == dirs[2L]) {
+          m_tail <- .tail_exponent(m$laws$mu, dirs[1L])
+          if (is.finite(m_tail) && sum(obs$N) - m_tail >= -1) .tt_error(msg_bound)
+        } else {
+          d_dir <- if (dirs[2L] > 0) 1 else -1
+          d_tail <- .tail_exponent(m$laws$delta, d_dir)
+          if (is.finite(d_tail) && sum(obs$N) - d_tail >= -1) .tt_error(msg_bound)
+        }
+      }
+      for (g in which(can_cross)) {
+        dir <- dirs[g]
+        r_exp <- .rho_boundary_exponent(m$laws$rho, g)
+        # B1: variance collapse s_g -> 0 via free rho.
+        if (is.finite(v_exp) && is.finite(r_exp) && v_exp + r_exp <= obs$N[g] - 2) {
+          .tt_error(msg_bound)
+        }
+        # B2: location escape mu_g -> dir * Inf with sigma2 fixed, keeping group 3-g finite.
+        m_tail <- .tail_exponent(m$laws$mu, dir)
+        d_dir <- if (g == 1L) -dir else dir
+        d_tail <- .tail_exponent(m$laws$delta, d_dir)
+        if (is.finite(m_tail) && is.finite(d_tail) && obs$N[g] - m_tail - d_tail >= -1) {
+          .tt_error(msg_bound)
+        }
+        # B3: free rho -> boundary with sigma2 fixed (s_{3-g} -> Inf, pooled -> Inf).
+        delta_ok <- if (d_dir > 0) m$laws$delta$upper > 0 else m$laws$delta$lower < 0
+        if (is.finite(r_exp) && is.finite(m_tail) && delta_ok) {
+          other <- 3L - g
+          other_bounded <- all(is.finite(obs$window[other, ]))
+          other_cost <- if (other_bounded) 0 else obs$N[other]
+          if (r_exp + (m_tail - obs$N[g] + other_cost) / 2 <= -1) {
+            .tt_error(msg_bound)
+          }
+        }
+      }
+    }
+
     if (!is.finite(v_exp)) next
     if (all(obs$ss == 0)) {
       if (obs$average[1L] == obs$average[2L]) {
-        if (v_exp <= (sum(obs$N) - 3) / 2) .tt_error(msg)
+        b_mu <- .local_mass_exponent(m$laws$mu, obs$average[1L])
+        if (is.finite(b_mu) && v_exp + b_mu / 2 - sum(obs$N) / 2 <= -1) .tt_error(msg_var)
       } else {
-        d_tail <- .delta_tail_exponent(m$laws$delta, obs$average[2L] - obs$average[1L])
-        if (is.finite(d_tail) && v_exp + d_tail / 2 <= (sum(obs$N) - 3) / 2) .tt_error(msg)
-        if (m$family == "student") {
-          nu_min <- 2 + m$laws$nu$lower
-          for (g in 1:2) {
-            if (v_exp + obs$N[3L - g] * nu_min / 2 <= (obs$N[g] - 3) / 2) .tt_error(msg)
-          }
+        b_mu <- .local_mass_exponent(m$laws$mu, 0.5 * (obs$average[1L] + obs$average[2L]))
+        d_tail <- .tail_exponent(m$laws$delta, obs$average[2L] - obs$average[1L])
+        if (is.finite(b_mu) && is.finite(d_tail) &&
+            v_exp + (b_mu + d_tail) / 2 - sum(obs$N) / 2 <= -1) {
+          .tt_error(msg_var)
         }
       }
     }
     for (g in which(obs$ss == 0 & obs$N >= 2L)) {
       r_exp <- .rho_boundary_exponent(m$laws$rho, g)
-      if (is.finite(r_exp) && v_exp + r_exp <= (obs$N[g] - 5) / 2) {
-        .tt_error(msg)
+      b_mu <- .single_group_mu_exponent(m$laws$mu, m$laws$delta, obs$average[g], g)
+      if (is.finite(r_exp) && is.finite(b_mu) &&
+          v_exp + r_exp + 1 + b_mu / 2 - obs$N[g] / 2 <= -1) {
+        .tt_error(msg_var)
       }
     }
   }
