@@ -164,6 +164,69 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
+.variance_zero_exponent <- function(law) {
+  if (law$lower > 0 || law$distribution %in% c("invgamma", "lognormal")) return(Inf)
+  if (law$distribution == "gamma") return(law$parameters$shape - 1)
+  if (law$distribution == "beta") return(law$parameters$alpha - 1)
+  if (law$distribution == "inverse_variance") return(-1)
+  0
+}
+
+.rho_boundary_exponent <- function(law, group) {
+  if (law$distribution == "point") return(Inf)
+  if (group == 1L) {
+    if (law$upper < 1) return(Inf)
+    if (law$distribution == "beta") return(law$parameters$beta - 1)
+    return(0)
+  }
+  if (law$lower > 0 || law$distribution %in% c("invgamma", "lognormal")) return(Inf)
+  if (law$distribution == "beta") return(law$parameters$alpha - 1)
+  if (law$distribution == "gamma") return(law$parameters$shape - 1)
+  0
+}
+
+.delta_tail_exponent <- function(law, diff) {
+  if (law$distribution == "point") return(Inf)
+  if ((diff > 0 && is.finite(law$upper)) || (diff < 0 && is.finite(law$lower))) return(Inf)
+  if (law$distribution == "cauchy") return(2)
+  if (law$distribution == "t") return(law$parameters$df + 1)
+  Inf
+}
+
+.check_posterior_propriety <- function(obs, plan) {
+  if (!any(obs$ss == 0)) return(invisible(NULL))
+  msg <- paste(
+    "Zero within-group variation in the retained observations induces an improper posterior",
+    "under the supplied 'prior_sigma2'. Supply a variance prior that vanishes at zero",
+    "(such as 'invgamma' or 'lognormal') or set a strictly positive lower truncation bound."
+  )
+  for (m in plan) {
+    v_exp <- .variance_zero_exponent(m$laws$sigma2)
+    if (!is.finite(v_exp)) next
+    if (all(obs$ss == 0)) {
+      if (obs$average[1L] == obs$average[2L]) {
+        if (v_exp <= (sum(obs$N) - 3) / 2) .tt_error(msg)
+      } else {
+        d_tail <- .delta_tail_exponent(m$laws$delta, obs$average[2L] - obs$average[1L])
+        if (is.finite(d_tail) && v_exp + d_tail / 2 <= (sum(obs$N) - 3) / 2) .tt_error(msg)
+        if (m$family == "student") {
+          nu_min <- 2 + m$laws$nu$lower
+          for (g in 1:2) {
+            if (v_exp + obs$N[3L - g] * nu_min / 2 <= (obs$N[g] - 3) / 2) .tt_error(msg)
+          }
+        }
+      }
+    }
+    for (g in which(obs$ss == 0 & obs$N >= 2L)) {
+      r_exp <- .rho_boundary_exponent(m$laws$rho, g)
+      if (is.finite(r_exp) && v_exp + r_exp <= (obs$N[g] - 5) / 2) {
+        .tt_error(msg)
+      }
+    }
+  }
+  invisible(NULL)
+}
+
 RoBTT <- function(x1=NULL, x2=NULL,
                   mean1=NULL, mean2=NULL, sd1=NULL, sd2=NULL, N1=NULL, N2=NULL,
                   truncation=NULL,
@@ -188,6 +251,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
   if (!truncated && is.null(prior_sigma2) && any(obs$ss==0)) {
     .tt_error("Use a proper 'prior_sigma2' when a group has no within-group variation.")
   }
+  .check_posterior_propriety(obs, plan)
   settings <- .settings(chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent)
   results <- .fit_models(plan,obs,settings,is_JASP=dots$is_JASP)
   names(results) <- names(plan)

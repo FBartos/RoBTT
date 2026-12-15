@@ -100,10 +100,20 @@
     if (any(average < bounds[,1L] | average > bounds[,2L])) {
       .tt_error("The group means must be within the specified truncation windows.")
     }
-    finite <- which(rowSums(is.finite(bounds)) == 2L)
-    if (any(ss[finite] > N[finite] * (bounds[finite,2L]-average[finite]) *
-            (average[finite]-bounds[finite,1L]) * (1 + 1e-12))) {
-      .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
+    tol <- 1 + 1e-12
+    for (g in seq_len(2L)) {
+      lo <- bounds[g, 1L]
+      hi <- bounds[g, 2L]
+      if (is.finite(lo) && ss[g] > N[g] * (N[g] - 1) * (average[g] - lo)^2 * tol) {
+        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
+      }
+      if (is.finite(hi) && ss[g] > N[g] * (N[g] - 1) * (hi - average[g])^2 * tol) {
+        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
+      }
+      if (is.finite(lo) && is.finite(hi) &&
+          ss[g] > N[g] * (hi - average[g]) * (average[g] - lo) * tol) {
+        .tt_error("The supplied standard deviations are incompatible with the truncation windows.")
+      }
     }
   } else if (all(absent) && !is.null(x1) && !is.null(x2)) {
     groups <- list(x1, x2)

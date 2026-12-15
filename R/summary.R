@@ -271,16 +271,30 @@ check_RoBTT <- function(fit) {
   }
 }
 
-.interpret_bf_phrase <- function(log_bf, label, symbol) {
-  if (!is.finite(log_bf)) {
-    return(sprintf("no hypothesis test for the %s", label))
-  }
+.is_standard_null_law <- function(model, id) {
+  if (id == "nu") return(identical(model$family, "normal"))
+  law <- model$laws[[id]]
+  target <- if (id == "rho") 0.5 else 0
+  !is.null(law) && identical(law$distribution, "point") && identical(law$lower, target)
+}
+
+.is_standard_comparison <- function(plan, weights, id) {
+  active_idx <- which(weights > 0)
+  alt <- active_idx[vapply(plan[active_idx], function(m) m$active[[id]], TRUE)]
+  null <- setdiff(active_idx, alt)
+  if (!length(alt)) return(FALSE)
+  alt_ok <- all(vapply(plan[alt], function(m) !.is_standard_null_law(m, id), TRUE))
+  null_ok <- !length(null) || all(vapply(plan[null], .is_standard_null_law, TRUE, id = id))
+  alt_ok && null_ok
+}
+
+.interpret_bf_phrase <- function(log_bf, target, symbol) {
   if (isTRUE(all.equal(log_bf, 0))) {
-    phrase <- sprintf("no evidence for or against the %s", label)
+    phrase <- sprintf("no evidence for or against %s", target)
   } else {
     strength <- if (abs(log_bf) > log(10)) "strong" else if (abs(log_bf) > log(3)) "moderate" else "weak"
     direction <- if (log_bf > 0) "in favor of" else "against"
-    phrase <- sprintf("%s evidence %s the %s", strength, direction, label)
+    phrase <- sprintf("%s evidence %s %s", strength, direction, target)
   }
   sprintf("%s, %s = %s", phrase, symbol, .format_bf_value(log_bf))
 }
@@ -292,28 +306,36 @@ interpret.RoBTT <- function(object, ...) {
   if (!nrow(tab$components)) {
     return("Robust Bayesian t-test contains no tested alternative hypotheses.")
   }
-  labels <- c(delta="effect", rho="heterogeneity", nu="outliers")
+  labels <- c(delta="the effect", rho="the heterogeneity", nu="the outliers")
   symbols <- c(delta="BF_10", rho="BF^rho", nu="BF^nu")
   sentences <- vapply(seq_len(nrow(tab$components)), function(i) {
     id <- tab$components$parameter[i]
     log_bf <- tab$components$log_BF10[i]
-    bf_part <- .interpret_bf_phrase(log_bf, labels[[id]], symbols[[id]])
-    is_cond <- identical(id, "nu")
-    est_tbl <- if (is_cond) tab$estimates_conditional else tab$estimates
-    row <- est_tbl[est_tbl$parameter == id, , drop=FALSE]
-    kind <- if (is_cond) "conditional" else "model-averaged"
-    if (nrow(row) && is.finite(row$Mean[1L])) {
-      est_part <- sprintf(
+    standard <- .is_standard_comparison(object$plan, object$prior_weight, id)
+    target <- if (standard) labels[[id]] else sprintf("the declared alternative hypothesis for %s relative to the declared null", id)
+    symbol <- if (standard) symbols[[id]] else "BF_10"
+    est_row <- tab$estimates[tab$estimates$parameter == id, , drop=FALSE]
+    use_cond <- identical(id, "nu") && (!nrow(est_row) || !is.finite(est_row$Mean[1L]))
+    row <- if (use_cond) {
+      cond <- tab$estimates_conditional
+      if (is.null(cond)) est_row[0L, , drop=FALSE] else cond[cond$parameter == id, , drop=FALSE]
+    } else est_row
+    kind <- if (use_cond) "conditional" else "model-averaged"
+    est_part <- if (nrow(row) && is.finite(row$Mean[1L])) {
+      sprintf(
         "with mean %s estimate %s = %s, 95%% CI [%s, %s]",
         kind, id,
         format(round(row$Mean[1L], 3L), nsmall=3L, trim=TRUE),
         format(round(row[["CI_0.025"]][1L], 3L), nsmall=3L, trim=TRUE),
         format(round(row[["CI_0.975"]][1L], 3L), nsmall=3L, trim=TRUE)
       )
-      sprintf("Robust Bayesian t-test found %s, %s.", bf_part, est_part)
+    } else NULL
+    lead <- if (is.finite(log_bf)) {
+      sprintf("Robust Bayesian t-test found %s", .interpret_bf_phrase(log_bf, target, symbol))
     } else {
-      sprintf("Robust Bayesian t-test found %s.", bf_part)
+      sprintf("Robust Bayesian t-test did not test %s (no competing null hypothesis)", target)
     }
+    if (!is.null(est_part)) sprintf("%s, %s.", lead, est_part) else paste0(lead, ".")
   }, "")
   paste(sentences, collapse=" ")
 }

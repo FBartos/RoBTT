@@ -142,6 +142,21 @@ prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
   paste(sprintf("P(%s) = %.3f%s",format(atoms$x,digits=4,trim=TRUE),atoms$posterior,prior),collapse=", ")
 }
 
+.normalize_lty <- function(x) {
+  valid <- c("blank","solid","dashed","dotted","dotdash","longdash","twodash")
+  convert <- function(el) {
+    if (is.numeric(el) && is.finite(el) && el == floor(el) && el >= 0 && el <= 6) {
+      return(valid[as.integer(el) + 1L])
+    }
+    if (is.character(el) && !is.na(el) && el %in% valid) return(el)
+    .tt_error("Use valid line types (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+  }
+  if (!length(x) || (!is.numeric(x) && !is.character(x))) {
+    .tt_error("Use valid line types (0-6 or 'solid', 'dashed', 'dotted', 'dotdash', 'longdash', 'twodash', 'blank').")
+  }
+  vapply(as.list(x), convert, "")
+}
+
 utils::globalVariables(c("axis_x","ordinate","curve","panel"))
 draw_tt_plot <- function(data, plot_type="base", ..., main=NULL, xlab=NULL, ylab=NULL,
                          col=NULL, lty=1, lwd=1, dots_prior=NULL) {
@@ -155,12 +170,13 @@ draw_tt_plot <- function(data, plot_type="base", ..., main=NULL, xlab=NULL, ylab
   values <- data$curves
   labels <- unique(values$curve)
   colors <- if (is.null(col)) grDevices::hcl.colors(length(labels),"Dark 3") else rep_len(col,length(labels))
-  types <- rep_len(lty,length(labels))
+  types <- rep_len(.normalize_lty(lty), length(labels))
   widths <- rep_len(lwd,length(labels))
   if ("prior" %in% labels) {
-    if (!is.null(dots_prior$col)) colors[2L] <- dots_prior$col
-    types[2L] <- if (is.null(dots_prior$lty)) 2L else dots_prior$lty
-    if (!is.null(dots_prior$lwd)) widths[2L] <- dots_prior$lwd
+    idx <- match("prior", labels)
+    if (!is.null(dots_prior$col)) colors[idx] <- dots_prior$col
+    types[idx] <- if (is.null(dots_prior$lty)) "dashed" else .normalize_lty(dots_prior$lty)[1L]
+    if (!is.null(dots_prior$lwd)) widths[idx] <- dots_prior$lwd
   }
   if (is.null(xlab)) xlab <- switch(data$kind,trace="Iteration",autocorrelation="Lag",data$parameter)
   if (is.null(ylab)) ylab <- switch(data$kind,trace=data$parameter,autocorrelation="Autocorrelation","Density")
@@ -197,9 +213,13 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
 
 diagnostics.RoBTT <- function(fit, parameter, type, show_models=NULL, lags=30L,
                         title=is.null(show_models) || length(show_models)>1L, plot_type="base", ...) {
-  if (identical(type,"chain")) type <- "trace"
-  if (identical(type,"densities")) type <- "density"
-  .choice(type,c("trace","density","autocorrelation"),"type")
+  if (!is.character(type) || length(type)!=1L || is.na(type) || !nzchar(type)) {
+    .tt_error("Use 'trace', 'density' or 'autocorrelation' for 'type'.")
+  }
+  if (identical(type, "densities")) type <- "density"
+  hit <- pmatch(type, c("trace", "chains", "density", "autocorrelation"))
+  if (is.na(hit)) .tt_error("Use 'trace', 'density' or 'autocorrelation' for 'type'.")
+  type <- c("trace", "trace", "density", "autocorrelation")[hit]
   data <- prepare_tt_plot(fit,parameter,type,show_models=show_models,lags=lags,title=title)
   if (identical(plot_type,"data")) return(data)
   draw_tt_plot(data,plot_type,...)
