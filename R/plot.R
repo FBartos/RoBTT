@@ -1,214 +1,220 @@
-#' @title Plots a fitted 'RoBTT' object
-#'
-#' @description \code{plot.RoBTT} allows to visualize
-#' different \code{"RoBTT"} object parameters in various
-#' ways. See \code{type} for the different model types.
-#'
-#' @param x a fitted 'RoBTT' object
-#' @param parameter a parameter to be plotted. Defaults to
-#' \code{"delta"} (for the effect size). The additional options
-#' are \code{"rho"} (for the heterogeneity),
-#' \code{"nu"} (for the degrees of freedom).
-#' @param transform_rho whether rho parameter should be translated 
-#' into log standard deviation ratio
-#' @param conditional whether conditional estimates should be
-#' plotted. Defaults to \code{FALSE} which plots the model-averaged
-#' estimates.
-#' @param plot_type whether to use a base plot \code{"base"}
-#' or ggplot2 \code{"ggplot"} for plotting. Defaults to
-#' \code{"base"}.
-#' @param prior whether prior distribution should be added to
-#' figure. Defaults to \code{FALSE}.
-#' @param dots_prior list of additional graphical arguments
-#' to be passed to the plotting function of the prior
-#' distribution. Supported arguments are \code{lwd},
-#' \code{lty}, \code{col}, and \code{col.fill}, to adjust
-#' the line thickness, line type, line color, and fill color
-#' of the prior distribution respectively.
-#' @param ... list of additional graphical arguments
-#' to be passed to the plotting function. Supported arguments
-#' are \code{lwd}, \code{lty}, \code{col}, \code{col.fill},
-#' \code{xlab}, \code{ylab}, \code{main}, \code{xlim}, \code{ylim}
-#' to adjust the line thickness, line type, line color, fill color,
-#' x-label, y-label, title, x-axis range, and y-axis range
-#' respectively.
-#'
-#' @examples \dontrun{
-#' data("fertilization", package = "RoBTT")
-#' fit <- RoBTT(
-#'   x1       = fertilization$Self,
-#'   x2       = fertilization$Crossed,
-#'   prior_delta = prior("cauchy", list(0, 1/sqrt(2))),
-#'   prior_rho   = prior("beta",   list(3, 3)),
-#'   seed        = 1, 
-#'   chains      = 1,
-#'   warmup      = 1000,
-#'   iter        = 2000,
-#'   control     = set_control(adapt_delta = 0.95)
-#' )
-#' 
-#' # plot the model-averaged effect size estimate
-#' plot(fit, parameter = "delta")
-#' 
-#' # plot prior and posterior of the conditional effect size estimate
-#' plot(fit, parameter = "delta", conditional = TRUE, prior = TRUE)
-#' }
-#' 
-#' @return \code{plot.RoBTT} returns either \code{NULL} if \code{plot_type = "base"}
-#' or an object object of class 'ggplot2' if \code{plot_type = "ggplot2"}.
-#'
-#' @seealso [RoBTT()]
-#' @export
-plot.RoBTT  <- function(x, parameter = "mu", transform_rho = FALSE,
-                        conditional = FALSE, plot_type = "base", prior = FALSE, dots_prior = NULL, ...){
-  
-  # check whether plotting is possible
-  if(!all(.get_model_convergence(x)))
-    stop("Some of the models did not converge.")
-  
-  #check settings
-  BayesTools::check_char(parameter, "parameter")
-  BayesTools::check_bool(conditional, "conditional")
-  BayesTools::check_char(plot_type, "plot_type", allow_values = c("base", "ggplot"))
-  BayesTools::check_bool(prior, "prior")
-  BayesTools::check_char(parameter, "plot_type", allow_values = c("delta", "rho", "nu"))
-  
-  # choose the samples
-  if(conditional){
-    samples <- x[["RoBTT"]][["posteriors_conditional"]]
-  }else{
-    samples <- x[["RoBTT"]][["posteriors"]]
+# Every plot is a BayesTools plot specification, or a collection with one per
+# panel. Both hold plain data, so drawing needs neither the fit nor a sampler.
+.axis_titles <- c(delta="delta", rho="rho", nu="nu", mu="mu", sigma2="sigma^2", pooled_sigma="sigma")
+
+.axis_title <- function(id) {
+  text <- if (id %in% names(.axis_titles)) .axis_titles[[id]] else id
+  list(text=text, format="plotmath")
+}
+
+# The prior of the degrees of freedom applies to nu - 2.
+.law_shift <- function(id) if (id=="nu") 2 else 0
+
+.quantity_support <- function(id, law) {
+  if (id %in% names(.components)) return(c(law$lower,law$upper) + .law_shift(id))
+  if (id %in% c("pooled_sigma","sigma2","sigma[1]","sigma[2]")) c(0,Inf) else c(-Inf,Inf)
+}
+
+.kernel_density <- function(x, grid, support) {
+  if (length(x)<2L || !is.finite(stats::sd(x)) || stats::sd(x)==0) {
+    .tt_error("A continuous posterior density is unavailable for a constant chain.", "RoBTT_diagnostic_error")
   }
-  
-  if(conditional && is.null(samples[[parameter]])){
-    switch(
-      parameter,
-      "delta" = stop("The ensemble does not contain any posterior samples model-averaged across the models assuming the presence of the effect. Please, verify that you specified at least one model assuming the presence of the effect."),
-      "rho"   = stop("The ensemble does not contain any posterior samples model-averaged across the models assuming the presence of the heterogeneity. Please, verify that you specified at least one model assuming the presence of the heterogeneity."),
-      "nu"    = stop("The ensemble does not contain any posterior samples model-averaged across the models assuming the presence of outliers. Please, verify that you specified at least one model assuming the presence of outliers.")
-    )
-  }else if(is.null(samples[[parameter]])){
-    switch(
-      parameter,
-      "delta" = stop("The ensemble does not contain any posterior samples model-averaged across the effect. Please, verify that you specified at least one model for the effect."),
-      "rho"   = stop("The ensemble does not contain any posterior samples model-averaged across the heterogeneity. Please, verify that you specified at least one model for the heterogeneity."),
-      "nu"    = stop("The ensemble does not contain any posterior samples model-averaged across outliers. Please, verify that you specified at least one model for outliers.")
-    )
+  BayesTools::bt_reflect_kde(x, grid, support)
+}
+
+.point_masses <- function(x, mass) {
+  at <- unique(x)
+  data.frame(x=at, mass=vapply(at,function(v) sum(mass[x==v]),0))
+}
+
+# A display window for the draws and a grid that also covers a wider axis.
+.display_grid <- function(x, weights, support) {
+  window <- BayesTools::bt_distribution_range(draws=x, weights=weights, support=support)
+  pad <- diff(window$limits)*c(-.5,.5)
+  ends <- pmin(pmax(window$limits+pad, support[1L]), support[2L])
+  list(window=window$limits, quantiles=unname(window$quantiles), x=seq(ends[1L],ends[2L],length.out=512L))
+}
+
+.parameter_panel <- function(object, id, transform, conditional, prior) {
+  .choice(id, .quantities, "parameter")
+  if (transform && id!="rho") .tt_error("Use 'transform_rho' only with 'rho'.")
+  if (conditional && !id %in% names(.components)) .tt_error("Only tested parameters have inclusion events.")
+  if (prior && !id %in% names(.components)) .tt_error("Prior overlays are available for 'delta', 'rho' and 'nu'.")
+  population <- tt_samples(object,id,event=if (conditional) id)
+  info <- BayesTools::bt_sample_info(population)
+  log_mass <- attr(info,"log_model_mass")
+  values <- as.matrix(population)[,1L]
+  if (transform) values <- rho2logsdr$fun(values)
+  fixed <- BayesTools::bt_sample_masks(population)$atom[,1L]
+  models <- which(is.finite(log_mass))
+  mass <- list(posterior=exp(log_mass[models]), prior=object$prior_weight[models]/sum(object$prior_weight[models]))
+  rows <- lapply(models, function(m) which(info$model==m))
+  laws <- lapply(object$plan[models], function(m) m$laws[[id]])
+  point <- vapply(rows, function(i) all(fixed[i]), NA)
+  location <- vapply(rows[point], function(i) {
+    if (any(values[i]!=values[i[1L]])) .tt_error("The declared point has inconsistent values.", "RoBTT_draw_error")
+    values[i[1L]]
+  }, 0)
+  roles <- c(if (prior) "prior", "posterior")
+  axis <- list(title=if (transform) "log(Standard deviation ratio)" else .axis_title(id))
+  layers <- list()
+  if (any(!point)) {
+    supports <- lapply(laws[!point], function(law) if (transform) c(-Inf,Inf) else .quantity_support(id,law))
+    support <- c(min(vapply(supports,"[[",0,1L)), max(vapply(supports,"[[",0,2L)))
+    free <- unlist(rows[!point])
+    grid <- .display_grid(values[free], rep(mass$posterior[!point]/lengths(rows[!point]),lengths(rows[!point])), support)
+    curves <- list(
+      posterior=Map(function(i, bounds) .kernel_density(values[i],grid$x,bounds), rows[!point], supports),
+      prior=if (prior) lapply(laws[!point], .prior_density, id=id, x=grid$x, transform=transform))
+    layers <- lapply(roles, function(role) {
+      y <- Reduce(`+`, Map(`*`, curves[[role]], mass[[role]][!point]))
+      list(type="line", role=role, group=id, data=data.frame(x=grid$x,y=y), support=support,
+           quantiles=if (role=="posterior") grid$quantiles)
+    })
   }
-  
-  # nu is stored on the nu - 2 scale with the normal models (infinite degrees of freedom)
-  # as a spike at -2, the transformation below plots them at 0
-  dots       <- .set_dots_plot(...)
-  dots_prior <- .set_dots_prior(dots_prior)
-  
-  # prepare the argument call
-  args                          <- dots
-  args$samples                  <- samples
-  args$parameter                <- parameter
-  args$plot_type                <- plot_type
-  args$prior                    <- prior
-  args$n_points                 <- 1000
-  args$n_samples                <- 10000
-  args$force_samples            <- FALSE
-  args$transformation           <- NULL
-  args$transformation_arguments <- NULL
-  args$transformation_settings  <- FALSE
-  args$rescale_x                <- FALSE
-  args$par_name                 <- .plot.RoBTT_par_names(parameter)
-  args$dots_prior               <- dots_prior
-  
-  if(parameter == "rho" && transform_rho){
-    args$transformation          <- rho2logsdr
-    if(is.null(args[["xlim"]])){
-      args$xlim                  <- c(-3, 3)       
+  if (any(point)) {
+    at <- location
+    if (any(is.infinite(at))) {
+      # The Normal limit is an infinite nu. Draw it beyond the finite axis.
+      finite <- if (length(layers)) pretty(grid$window,n=4L) else c(2,10)
+      edge <- max(finite)
+      layers <- lapply(layers, function(layer) {
+        layer$data <- layer$data[layer$data$x<=edge,]
+        layer
+      })
+      at[is.infinite(at)] <- edge + .12*diff(range(finite))
+      axis <- c(axis, list(limits=c(min(finite),max(at)), fixed_ticks=c(finite,max(at)),
+                           fixed_labels=c(format(finite,trim=TRUE),"Inf")))
     }
-    args$transformation_settings <- TRUE
-    args$par_name                <- "log(Standard deviation ratio)"
+    layers <- c(layers, lapply(roles, function(role) {
+      list(type="spike", role=role, group=id, data=.point_masses(at,mass[[role]][point]))
+    }))
   }
-  
-  if(parameter == "nu"){
-    args$transformation           <- "lin"
-    args$transformation_arguments <- list(a = 2, b = 1)
-  }
-
-  plot <- do.call(BayesTools::plot_posterior, args)
-  
-  # return the plots
-  if(plot_type == "base"){
-    return(invisible(plot))
-  }else if(plot_type == "ggplot"){
-    return(plot)
-  }
+  colours <- c(prior="grey55", posterior="black")
+  layers <- lapply(layers, function(layer) c(layer, list(style=list(col=colours[[layer$role]]))))
+  BayesTools::bt_plot_spec("distribution", layers, id=paste0("RoBTT:posterior:",id),
+    axes=list(x=axis, y=list(title="Density")),
+    metadata=list(fixed_x_ticks=!is.null(axis$fixed_ticks)))
 }
 
-
-.set_dots_plot        <- function(...){
-  
-  dots <- list(...)
-  if(is.null(dots[["col"]])){
-    dots[["col"]]      <- "black"
-  }
-  if(is.null(dots[["col.fill"]])){
-    dots[["col.fill"]] <- "#4D4D4D4C" # scales::alpha("grey30", .30)
-  }
-  
-  return(dots)
-}
-.set_dots_prior       <- function(dots_prior){
-  
-  if(is.null(dots_prior)){
-    dots_prior <- list()
-  }
-  
-  if(is.null(dots_prior[["col"]])){
-    dots_prior[["col"]]      <- "grey60"
-  }
-  if(is.null(dots_prior[["lty"]])){
-    dots_prior[["lty"]]      <- 1
-  }
-  if(is.null(dots_prior[["col.fill"]])){
-    dots_prior[["col.fill"]] <- "#B3B3B34C" # scales::alpha("grey70", .30)
-  }
-  
-  return(dots_prior)
-}
-.plot.RoBTT_par_names <- function(par, quote = FALSE){
-  
-  if(quote){
-    return(switch(
-      par,
-      "delta"        = quote(delta),
-      "rho"          = quote(rho),
-      "nu"           = quote(nu),
-      "mu"           = quote(mu),
-      "sigma"        = quote(sigma),
-      "pooled_sigma" = quote(sigma)
-    ))
-  }else{
-    return(switch(
-      par,
-      "delta"        = expression(delta),
-      "rho"          = expression(rho),
-      "nu"           = expression(nu),
-      "mu"           = expression(mu),
-      "sigma"        = expression(sigma),
-      "pooled_sigma" = expression(sigma)
-    )) 
-  }
+.prior_density <- function(law, id, x, transform) {
+  z <- if (transform) rho2logsdr$inv(x) else x-.law_shift(id)
+  valid <- z>law$lower & z<law$upper
+  density <- numeric(length(x))
+  density[valid] <- exp(BayesTools::bt_log_density(law,z[valid]))
+  if (transform) density[valid] <- density[valid]/rho2logsdr$jac(z[valid])
+  density
 }
 
+.diagnostic_panels <- function(object, id, kind, show_models, lags, title) {
+  if (is.null(id)) id <- "mu"
+  if (identical(id,"sigma")) id <- "pooled_sigma"
+  .choice(id, .quantities, "parameter")
+  if (kind=="autocorrelation") lags <- .number(lags,"lags",1,integer=TRUE)
+  .flag(title,"title")
+  results <- .results(object)
+  if (is.null(show_models)) show_models <- seq_along(results)
+  if (!is.numeric(show_models) || !is.null(dim(show_models)) || anyDuplicated(show_models) ||
+      !all(show_models %in% seq_along(results))) .tt_error("Select distinct model numbers for 'show_models'.")
+  panels <- list()
+  for (i in show_models) {
+    source <- results[[i]]$source
+    if (BayesTools::bt_sample_masks(source)$atom[1L,id]) next
+    info <- BayesTools::bt_sample_info(source)
+    draws <- as.matrix(source)[,id]
+    chains <- split(seq_along(draws),info$chain)
+    support <- .quantity_support(id,object$plan[[i]]$laws[[id]])
+    layers <- Map(function(rows, chain, colour) {
+      x <- draws[rows]
+      curve <- switch(kind,
+        trace=list(data=data.frame(x=info$iteration[rows],y=x)),
+        density={
+          grid <- .display_grid(x,NULL,support)
+          list(data=data.frame(x=grid$x,y=.kernel_density(x,grid$x,support)), support=support, quantiles=grid$quantiles)
+        },
+        autocorrelation={
+          if (stats::sd(x)==0) {
+            .tt_error("Autocorrelation is unavailable for a constant chain.", "RoBTT_diagnostic_error")
+          }
+          a <- stats::acf(x,plot=FALSE,lag.max=lags)
+          list(data=data.frame(x=as.numeric(a$lag),y=as.numeric(a$acf)))
+        })
+      c(list(type="line", role=if (kind=="density") "posterior" else "series", group=paste("Chain",chain),
+             style=list(col=colour)), curve)
+    }, chains, names(chains), BayesTools::bt_palette(length(chains)))
+    name <- paste("Model",i)
+    label <- .axis_title(id)
+    panels[[name]] <- BayesTools::bt_plot_spec(if (kind=="density") "distribution" else "series", unname(layers),
+      id=paste("RoBTT",kind,name,sep=":"), title=if (title) name,
+      axes=switch(kind,
+        trace=list(x=list(title="Iteration"), y=list(title=label)),
+        density=list(x=list(title=label), y=list(title="Density")),
+        autocorrelation=list(x=list(title="Lag"), y=list(title="Autocorrelation"))))
+  }
+  if (!length(panels)) .tt_error("No selected model sampled this parameter.", "RoBTT_diagnostic_error")
+  if (length(panels)==1L) panels[[1L]] else BayesTools::bt_plot_collection(panels)
+}
 
-#' @title rho to log standard deviation ratio transformations
-#'
-#' @description A list containing the transformation function, 
-#' inverse transformation function, and the jacobian function.
-#'
-#'
-#' @return a list with the corresponding functions
-#'
-#' @export
-rho2logsdr <- list(
-  fun = function(x) log(sqrt(x/(1-x))),
-  inv = function(x) exp(2*x) / (exp(2*x) + 1),
-  jac = function(x) 1 / (2*x*(1-x))
-)
+prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
+                            transform_rho=FALSE, conditional=FALSE, prior=FALSE,
+                            show_models=NULL, lags=30L, title=TRUE) {
+  .require_fit(object)
+  .choice(kind,c("posterior","trace","density","autocorrelation"),"kind")
+  .flag(transform_rho,"transform_rho")
+  .flag(conditional,"conditional")
+  .flag(prior,"prior")
+  if (kind=="posterior") {
+    if (!is.null(show_models)) .tt_error("Posterior panels use the ensemble. Omit 'show_models'.")
+    return(.parameter_panel(object,parameter,transform_rho,conditional,prior))
+  }
+  if (transform_rho || conditional || prior) .tt_error("Diagnostic panels use the untransformed chains of each model.")
+  .diagnostic_panels(object,parameter,kind,show_models,lags,title)
+}
+
+bt_prepare_plot.RoBTT <- function(object, ...) prepare_tt_plot(object, ...)
+
+draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
+  if (!inherits(data,c("bt_plot_spec","bt_plot_collection"))) .tt_error("Supply a panel from 'prepare_tt_plot()'.")
+  if (!is.null(dots_prior) && (!is.list(dots_prior) ||
+      (length(dots_prior) && (is.null(names(dots_prior)) || anyDuplicated(names(dots_prior)) ||
+       !all(names(dots_prior) %in% c("col","lty","lwd","col.fill")))))) {
+    .tt_error("Specify prior settings with 'col', 'lty', 'lwd' and 'col.fill'.")
+  }
+  if (identical(plot_type,"data")) return(data)
+  tryCatch(BayesTools::bt_draw_plot(data,plot_type=plot_type,dots_prior=dots_prior,...),
+           BayesTools_plot_input=function(e) .tt_error(conditionMessage(e)))
+}
+
+plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FALSE,
+                       plot_type="base", prior=FALSE, dots_prior=NULL, ...) {
+  panel <- prepare_tt_plot(x,parameter,transform_rho=transform_rho,conditional=conditional,prior=prior)
+  draw_tt_plot(panel,plot_type,dots_prior=dots_prior,...)
+}
+
+diagnostics.RoBTT <- function(fit, parameter, type, show_models=NULL, lags=30L,
+                        title=is.null(show_models) || length(show_models)>1L, plot_type="base", ...) {
+  if (!is.character(type) || length(type)!=1L || is.na(type) || !nzchar(type)) {
+    .tt_error("Use 'trace', 'density' or 'autocorrelation' for 'type'.")
+  }
+  if (identical(type, "densities")) type <- "density"
+  hit <- pmatch(type, c("trace", "chains", "density", "autocorrelation"))
+  if (is.na(hit)) .tt_error("Use 'trace', 'density' or 'autocorrelation' for 'type'.")
+  type <- c("trace", "trace", "density", "autocorrelation")[hit]
+  data <- prepare_tt_plot(fit,parameter,type,show_models=show_models,lags=lags,title=title)
+  draw_tt_plot(data,plot_type,...)
+}
+
+diagnostics_trace.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
+                              title=is.null(show_models) || length(show_models)>1L, ...) {
+  diagnostics(fit,parameter,"trace",show_models,title=title,...)
+}
+
+diagnostics_density.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
+                                title=is.null(show_models) || length(show_models)>1L, ...) {
+  diagnostics(fit,parameter,"density",show_models,title=title,...)
+}
+
+diagnostics_autocorrelation.RoBTT <- function(fit,parameter=NULL,show_models=NULL,lags=30L,
+                                        title=is.null(show_models) || length(show_models)>1L, ...) {
+  diagnostics(fit,parameter,"autocorrelation",show_models,lags,title,...)
+}

@@ -1,60 +1,80 @@
 ---
-title:        "README"
-bibliography: inst/REFERENCES.bib
-csl:          inst/apa.csl
-output:       github_document
+output: github_document
 ---
 
-<!-- README.md is generated from README.Rmd. Please edit that file -->
-```{r include = FALSE, eval = FALSE}
+# RoBTT
 
-```
-```{r, include = FALSE}
-knitr::opts_chunk$set(
-  collapse = TRUE,
-  comment  = "#>",
-  fig.path = "man/figures/README-",
-  dev      = "png"
+RoBTT compares two independent groups with Bayesian model averaging.
+The hypotheses concern a standardized mean difference, unequal precision
+and a Student sampling distribution. Each combination is fitted in one
+compiled Stan program. Install the matched BayesTools rewrite first.
+
+```r
+library(RoBTT)
+check_setup(models = TRUE)
+fit <- RoBTT(
+  x1 = c(-.3, .1, .4, .7, .2, .5),
+  x2 = c(.1, .45, .6, .7, .95, .3),
+  seed = 41L
 )
-if(.Platform$OS.type == "windows"){
-  knitr::opts_chunk$set(dev.args = list(type = "cairo"))
-}
+summary(fit, conditional = TRUE, group_estimates = TRUE)
+summary(fit, type = "models")
+check_RoBTT(fit)
 ```
 
-<!-- badges: start -->
-[![R-CMD-check](https://github.com/FBartos/RoBTT/actions/workflows/R-CMD-check.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBTT/actions/workflows/R-CMD-check.yaml)
-[![R-unit-tests](https://github.com/FBartos/RoBTT/actions/workflows/R-CMD-tests.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBTT/actions/workflows/R-CMD-tests.yaml)
-[![test-coverage](https://github.com/FBartos/RoBTT/actions/workflows/test-coverage.yaml/badge.svg?branch=development)](https://github.com/FBartos/RoBTT/actions/workflows/test-coverage.yaml)
-[![Codecov](https://codecov.io/gh/FBartos/RoBTT/branch/development/graph/badge.svg)](https://app.codecov.io/gh/FBartos/RoBTT?branch=development)
-[![CRAN status](https://www.r-pkg.org/badges/version/RoBTT)](https://CRAN.R-project.org/package=RoBTT)
-<!-- badges: end -->
+## Joint samples
 
-# Robust Bayesian T-Test (RoBTT)
-
-This package provides an implementation of Bayesian model-averaged t-tests that allows users to draw inference about the presence vs absence of the effect, heterogeneity of variances, and outliers. The RoBTT packages estimates model ensembles of models created as a combination of the competing hypotheses and uses Bayesian model-averaging to combine the models using posterior model probabilities. Users can obtain the model-averaged posterior distributions and inclusion Bayes factors which account for the uncertainty in the data generating process. User can define a wide range of informative priors for all parameters of interest. The package provides convenient functions for summary, visualizations, and fit diagnostics.
-
-See our manuscripts for more information about the methodology:
-
-  - @maier2022bayesian introduces a robust Bayesian t-test that model-averages over normal and t-distributions to account for the uncertainty about potential outliers,
-  - @godmann2024how introduces a truncated Bayesian t-test that accounts for outlier exclusion when estimating the models.
-
-We also prepared vignettes that illustrate functionality of the package:
-
- - [Introduction to RoBTT](https://fbartos.github.io/RoBTT/articles/Introduction_to_RoBTT.html)
- - [Truncated T-Tests](https://fbartos.github.io/RoBTT/articles/Truncated_t_test.html)
-
-
-## Installation
-
-The release version can be installed from CRAN:
-``` r
-install.packages("RoBTT")
-```
-and the development version of the package can be installed from GitHub:
-
-``` r
-devtools::install_github("FBartos/RoBTT@development")
+```r
+posterior <- tt_samples(fit, event = "student")
+draws <- as.matrix(posterior)
+rows <- BayesTools::bt_sample_info(posterior)
+stopifnot(all(draws[, "nu"] > 2))
+predict(fit, type = "response", n = 100L, seed = 18L)
 ```
 
+The population stores the chain, iteration, component and mass of every row.
+A group contrast and its denominator refer to the same occurrence.
+The complete weighted population is the default. Set `n` to obtain a
+joint resample for display or posterior prediction. Conditional summaries
+use the explicit hypothesis roles. The Normal likelihood has an atom at
+infinite degrees of freedom. In Student models the nu prior is on the
+excess above two, including for fixed values.
 
-### References
+## Models and evidence
+
+BayesTools supplies prior laws, joint sample operations, normal and
+Warp-III bridge sampling, convergence diagnostics for the bridge equation
+and model weights. Stan supplies the normalized target and the free
+parameter draws. No live Stan handles are required after fitting.
+Untruncated defaults use common improper priors for the midpoint and
+reference variance. Their arbitrary constants cancel in comparisons
+within the same analysis. Use proper common priors when absolute
+marginal likelihoods are required.
+
+For summary data supply both means, SDs and group sizes with
+`prior_nu = NULL`. Truncated raw data use the retained group sizes.
+A truncated Student density and its interval probability use the same
+scale. The Stan diagnostic table includes divergences and tree depth hits.
+Inspect these before interpreting results. For difficult truncated
+models, consider `control = set_control(adapt_delta = .99)` and
+check whether diagnostics improve.
+
+## Detached plots
+
+```r
+panel <- prepare_tt_plot(fit, "rho", transform_rho = TRUE, prior = TRUE)
+draw_tt_plot(panel)
+draw_tt_plot(panel, "ggplot")
+trace <- diagnostics_trace(fit, "delta", plot_type = "data")
+```
+
+The panel can be serialized independently of the fit. Point masses use a
+separate probability axis.
+
+## Migration checks
+
+Fits from older releases must be refitted. Run the package tests on an
+installed build and the four original-budget examples in
+`tests/scenarios/rewrite/ttests.R` separately. The examples compare the
+recorded reference tables without loading archived fit objects.
+The vignettes read cached fits from `models/`, which a release refits.

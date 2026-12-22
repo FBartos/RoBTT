@@ -1,7 +1,14 @@
 ## development version
+### Changes
+- RoBTT uses the new BayesTools sample and bridge APIs. Refit earlier analyses.
+- Joint weighted draws, predictions and detached plot data are available.
+- Component diagnostics include divergences and bridge uncertainty.
+- Plots use the shared BayesTools style and show the Normal models of `nu` at `Inf`.
+
 ### Fixes
-- `parallel = TRUE` on machines with fewer cores than chains
-- spurious BayesTools version warning with development versions of BayesTools
+- `plot()` shows `delta` by default.
+- Truncated Student probabilities use the likelihood scale.
+- Fixed and continuous Student degrees of freedom use the same shift of two.
 
 ## version 1.4.0
 ### Changes

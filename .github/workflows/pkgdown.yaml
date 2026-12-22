@@ -39,17 +39,19 @@ jobs:
         uses: r-lib/actions/setup-pandoc@v2
 
       - name: Set up JAGS
-        uses: FBartos/BayesTools/.github/actions/setup-jags@development
+        uses: FBartos/BayesTools/.github/actions/setup-jags5@512c79475f7ac95070b38ee411ef81f47efd7f51
 
       - name: Resolve BayesTools source
         id: bayestools
         uses: FBartos/BayesTools/.github/actions/bayestools-source@development
+        with:
+          development-spec: ${{ github.head_ref == 'feature/rewrite' && 'github::FBartos/BayesTools@feature/rewrite' || 'github::FBartos/BayesTools@development' }}
 
       - name: Install R dependencies
         uses: r-lib/actions/setup-r-dependencies@v2
         with:
           dependencies: '"all"'
-          cache-version: 3
+          cache-version: 4
           install-pandoc: false
           extra-packages: |
             any::pkgdown

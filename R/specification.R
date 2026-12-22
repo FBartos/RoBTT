@@ -1,0 +1,242 @@
+# A component declares a sampling law, its hypothesis membership and
+# the reporting transformation separately. No prior object is mutated.
+.tt_error <- function(message, class = "RoBTT_input_error", ...) {
+  stop(errorCondition(message, class = c(class, "RoBTT_error"), call = NULL, ...))
+}
+
+.tt_warn <- function(message, class = "RoBTT_diagnostic", ...) {
+  warning(warningCondition(message, class = c(class, "RoBTT_warning"), call = NULL, ...))
+}
+
+.flag <- function(value, label) {
+  if (!isTRUE(value) && !isFALSE(value)) .tt_error(sprintf("Supply TRUE or FALSE for '%s'.", label))
+  value
+}
+
+.number <- function(x, label, min = -Inf, max = Inf, integer = FALSE) {
+  if (!is.numeric(x) || !is.null(dim(x)) || length(x) != 1L || !is.finite(x) ||
+      x < min || x > max || (integer && (x != floor(x) || x > .Machine$integer.max))) {
+    .tt_error(sprintf("Supply a finite %s in [%s, %s] for '%s'.",
+                      if (integer) "integer" else "value", min, max, label))
+  }
+  if (integer) as.integer(x) else as.numeric(x)
+}
+
+.choice <- function(x, allowed, label) {
+  if (!is.character(x) || length(x) != 1L || !is.null(dim(x)) || !x %in% allowed) {
+    .tt_error(sprintf("Use %s for '%s'.", paste(shQuote(allowed), collapse = ", "), label))
+  }
+  x
+}
+
+.no_dots <- function(...) {
+  if (...length()) .tt_error("Unexpected extra arguments.")
+}
+
+.collect_dots <- function(...) {
+  dots <- list(...)
+  if (!length(dots)) return(list(is_JASP = FALSE))
+  if (is.null(names(dots)) || anyNA(names(dots)) || anyDuplicated(names(dots)) ||
+      !all(names(dots) %in% "is_JASP")) {
+    .tt_error("Unexpected extra arguments.")
+  }
+  if (is.null(dots$is_JASP)) return(list(is_JASP = FALSE))
+  list(is_JASP = .flag(dots$is_JASP, "is_JASP"))
+}
+
+.window <- function(truncation, groups = NULL, setup = FALSE) {
+  if (is.null(truncation)) {
+    if (setup) return(FALSE)
+    return(matrix(c(-Inf, Inf), 2L, 2L, byrow = TRUE))
+  }
+  keys <- names(truncation)
+  if (!is.list(truncation) || !length(keys) || anyDuplicated(keys)) {
+    .tt_error("Use named truncation limits for the common sample or for both groups.")
+  }
+  # Setup can validate a distance without resolving sample-specific
+  # endpoints. Actual fitting still requires a positive sample SD.
+  if (setequal(keys, "sigma") || setequal(keys, c("sigma1","sigma2"))) {
+    for (key in keys) {
+      if (.number(truncation[[key]], key, min=0) == 0) .tt_error("Use a positive truncation distance.")
+    }
+    if (setup) return(TRUE)
+    if (is.null(groups)) .tt_error("Truncation by standard deviations requires individual observations.")
+  }
+  distance <- function(x, k) {
+    bounds <- mean(x) + c(-1, 1) * k * stats::sd(x)
+    if (any(!is.finite(bounds))) .tt_error("A finite sample SD is required for truncation by distance.")
+    bounds
+  }
+  limits <- if (setequal(keys, "x")) {
+    rep(list(truncation$x), 2L)
+  } else if (setequal(keys, c("x1", "x2"))) {
+    truncation[c("x1", "x2")]
+  } else if (setequal(keys, "sigma")) {
+    rep(list(distance(unlist(groups), truncation$sigma)), 2L)
+  } else if (setequal(keys, c("sigma1", "sigma2"))) {
+    list(distance(groups[[1L]], truncation$sigma1), distance(groups[[2L]], truncation$sigma2))
+  } else {
+    .tt_error("Specify 'x', 'x1' with 'x2', 'sigma', or 'sigma1' with 'sigma2' in 'truncation'.")
+  }
+  valid <- function(x) is.numeric(x) && is.null(dim(x)) && length(x) == 2L && !anyNA(x) && x[1L] < x[2L]
+  if (!all(vapply(limits, valid, logical(1)))) {
+    .tt_error("Each truncation window needs two distinct limits in increasing order.")
+  }
+  bounds <- unname(do.call(rbind, limits))
+  if (setup) return(any(is.finite(bounds)))
+  bounds
+}
+
+.observations <- function(x1, x2, mean1, mean2, sd1, sd2, N1, N2, truncation) {
+  stats <- list(mean1, mean2, sd1, sd2, N1, N2)
+  absent <- vapply(stats, is.null, logical(1))
+  groups <- NULL
+  removed <- integer(2L)
+  if (is.null(x1) && is.null(x2) && !any(absent)) {
+    bounds <- .window(truncation)
+    N <- c(.number(N1, "N1", 2, integer=TRUE), .number(N2, "N2", 2, integer=TRUE))
+    average <- c(.number(mean1, "mean1"), .number(mean2, "mean2"))
+    sds <- c(.number(sd1, "sd1", 0), .number(sd2, "sd2", 0))
+    ss <- (N - 1) * sds^2
+    if (any(sds <= 0) || any(ss <= 0)) {
+      .tt_error("Supply positive standard deviations ('sd1' and 'sd2') for both groups.")
+    }
+    if (any(average < bounds[,1L] | average > bounds[,2L])) {
+      .tt_error("The group means must be within the specified truncation windows.")
+    }
+    tol <- 1 + 1e-12
+    incompat <- "The supplied standard deviations are incompatible with the truncation windows (check for rounded means or SDs)."
+    for (g in seq_len(2L)) {
+      lo <- bounds[g, 1L]
+      hi <- bounds[g, 2L]
+      if (is.finite(lo) && is.finite(hi)) {
+        width <- hi - lo
+        p <- min(average[g] - lo, hi - average[g]) / width
+        k <- floor(N[g] * p)
+        r <- N[g] * p - k
+        ss_max <- width^2 * (k * (N[g] * (1 - 2 * p) + k) + (N[g] - 1) * r^2) / N[g]
+        if (ss[g] > ss_max * tol) .tt_error(incompat)
+      } else if (is.finite(lo)) {
+        if (ss[g] > N[g] * (N[g] - 1) * (average[g] - lo)^2 * tol) .tt_error(incompat)
+      } else if (is.finite(hi)) {
+        if (ss[g] > N[g] * (N[g] - 1) * (hi - average[g])^2 * tol) .tt_error(incompat)
+      }
+    }
+  } else if (all(absent) && !is.null(x1) && !is.null(x2)) {
+    groups <- list(x1, x2)
+    if (!all(vapply(groups, function(x) {
+      is.numeric(x) && is.null(dim(x)) && length(x) > 0L && all(is.finite(x))
+    }, logical(1)))) .tt_error("Use a nonempty vector of finite observations for each group.")
+    bounds <- .window(truncation, groups)
+    for (g in seq_len(2L)) {
+      keep <- groups[[g]] >= bounds[g,1L] & groups[[g]] <= bounds[g,2L]
+      if (!any(keep)) .tt_error(sprintf("Truncation excluded all observations in group %d.", g))
+      removed[g] <- sum(!keep)
+      groups[[g]] <- groups[[g]][keep]
+    }
+    if (any(removed)) .tt_warn(sprintf("Truncation removed %d and %d observations from groups 1 and 2.",
+                                       removed[1L], removed[2L]), "RoBTT_trimmed", counts=removed)
+    N <- lengths(groups)
+    if (any(N < 2L)) {
+      bad <- which(N < 2L)[1L]
+      .tt_error(sprintf("Each group requires at least two retained observations (group %d has %d).", bad, N[bad]))
+    }
+    average <- vapply(groups, function(x) if (all(x == x[1L])) x[1L] else mean(x), 0)
+    ss <- vapply(groups, function(x) if (all(x == x[1L])) 0 else sum((x - mean(x))^2), 0)
+    if (any(ss <= 0)) {
+      bad <- which(ss <= 0)[1L]
+      .tt_error(sprintf("Group %d has no within-group variation in the retained observations. Each group requires positive variation.", bad))
+    }
+  } else {
+    .tt_error("Supply either 'x1' and 'x2' or both groups' means, standard deviations and sizes.")
+  }
+  if (any(!is.finite(ss)) || sum(as.double(N)) > .Machine$integer.max) {
+    .tt_error("The sample sizes or sums of squares exceed the supported range.")
+  }
+  list(groups=groups, N=N, average=average, ss=ss, window=bounds, removed=removed)
+}
+
+prior_none <- function(prior_weights = 1) {
+  weight <- .number(prior_weights, "prior_weights", 0)
+  if (weight == 0) .tt_error("Use NULL to omit a hypothesis or specify a positive weight.")
+  structure(list(weight=weight), class="RoBTT_absent")
+}
+
+# These laws use the same constant in every component. Evidence with a
+# common improper prior is meaningful only in ratios within this fit.
+.reference_prior <- function(parameter) {
+  variance <- parameter == "sigma2"
+  structure(list(distribution=if (variance) "inverse_variance" else "flat",
+                 parameters=list(), lower=if (variance) 0 else -Inf, upper=Inf),
+            class="RoBTT_reference")
+}
+
+.laws <- c("normal", "lognormal", "cauchy", "t", "gamma", "invgamma",
+           "uniform", "beta", "exponential", "flat", "inverse_variance")
+.components <- c(delta="Effect", rho="Heterogeneity", nu="Outliers")
+.groups <- c("mu[1]", "mu[2]", "sigma[1]", "sigma[2]")
+.quantities <- c(names(.components), "mu", "sigma2", "pooled_sigma", .groups)
+
+.check_law <- function(x, id) {
+  if (inherits(x, "RoBTT_absent")) {
+    if (id=="nu") return(x)
+    if (id %in% c("delta","rho")) {
+      return(prior("point", list(if (id=="rho") .5 else 0), prior_weights=x$weight))
+    }
+  }
+  if (!identical(class(x), "bt_law") || !x$distribution %in% c(.laws[1:9], "point")) {
+    .tt_error(sprintf("Supply a supported scalar BayesTools prior for '%s'.", id))
+  }
+  fixed <- x$distribution == "point"
+  if (fixed && id %in% c("mu","sigma2")) .tt_error("The two common priors must be continuous.")
+  if (id %in% c("rho","nu","sigma2") && (x$lower < 0 || (fixed && x$lower == 0))) {
+    .tt_error(sprintf("Use a positive prior for '%s'. Set its lower truncation bound to zero.", id))
+  }
+  if (id=="rho" && (x$upper > 1 || (fixed && x$upper == 1))) {
+    .tt_error("Use a precision fraction strictly between zero and one. Set the upper prior bound to one.")
+  }
+  x
+}
+
+.hypotheses <- function(null, alt, id) {
+  pair <- Filter(Negate(is.null), list(null=null, alternative=alt))
+  if (!length(pair)) .tt_error(sprintf("Specify at least one hypothesis for '%s'.", id))
+  lapply(pair, .check_law, id=id)
+}
+
+.plan <- function(prior_delta, prior_rho, prior_nu, prior_delta_null, prior_rho_null,
+                  prior_nu_null, prior_mu, prior_sigma2, truncated) {
+  if (is.null(prior_mu)) prior_mu <- if (truncated) prior("cauchy", list(0,1)) else .reference_prior("mu")
+  else prior_mu <- .check_law(prior_mu, "mu")
+  if (is.null(prior_sigma2)) prior_sigma2 <- if (truncated) prior("exponential", list(1)) else .reference_prior("sigma2")
+  else prior_sigma2 <- .check_law(prior_sigma2, "sigma2")
+  axes <- list(delta=.hypotheses(prior_delta_null,prior_delta,"delta"),
+               rho=.hypotheses(prior_rho_null,prior_rho,"rho"),
+               nu=.hypotheses(prior_nu_null,prior_nu,"nu"))
+  grid <- expand.grid(lapply(rev(axes), names), KEEP.OUT.ATTRS=FALSE, stringsAsFactors=FALSE)
+  candidates <- lapply(seq_len(nrow(grid)), function(i) {
+    selected <- lapply(names(axes), function(id) axes[[id]][[grid[[id]][i]]])
+    names(selected) <- names(axes)
+    active <- vapply(names(axes), function(id) grid[[id]][i]=="alternative", TRUE)
+    student <- !inherits(selected$nu, "RoBTT_absent")
+    log_prior <- sum(log(vapply(selected, function(x) x$weight, 0)))
+    if (!student) selected$nu <- NULL
+    list(family=if (student) "student" else "normal", active=active,
+         laws=c(list(mu=prior_mu,sigma2=prior_sigma2), selected), log_prior=log_prior)
+  })
+  names(candidates) <- paste0("M", seq_along(candidates))
+  candidates
+}
+
+.weights <- function(plan) {
+  lp <- vapply(plan, function(m) m$log_prior, 0)
+  w <- exp(lp - max(lp))
+  if (any(!is.finite(w) | w == 0)) .tt_error("The prior model odds exceed the supported numerical range.")
+  w/sum(w)
+}
+
+rho2logsdr <- list(
+  fun=function(x) (log(x) - log1p(-x))/2,
+  inv=function(x) stats::plogis(2*x),
+  jac=function(x) 1/(2*x*(1-x))
+)

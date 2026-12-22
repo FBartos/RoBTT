@@ -1,0 +1,35 @@
+test_that("panels replay without sampling or consulting a live fit", {
+  fit <- .small_fit()
+  panels <- list(
+    plot(fit,"rho",transform_rho=TRUE,prior=TRUE,plot_type="data"),
+    plot(fit,"nu",prior=TRUE,plot_type="data"),
+    prepare_tt_plot(fit,"delta",conditional=TRUE),
+    diagnostics_trace(fit,"mu",show_models=2,plot_type="data"),
+    diagnostics_autocorrelation(fit,"delta",show_models=7,plot_type="data"),
+    diagnostics_density(fit,"sigma",show_models=1,plot_type="data")
+  )
+  layer <- function(panel, type, role) {
+    hit <- Filter(function(z) z$type==type && z$role==role, panel$layers)
+    if (length(hit)) hit[[1L]]$data
+  }
+  expect_equal(layer(panels[[1]],"spike","posterior")$x,0)
+  # The Normal limit is the last tick, beyond every finite nu on display.
+  axis <- panels[[2]]$axes$x
+  spike <- layer(panels[[2]],"spike","posterior")
+  expect_equal(spike$x,max(axis$fixed_ticks))
+  expect_identical(tail(axis$fixed_labels,1),"Inf")
+  expect_lt(max(layer(panels[[2]],"line","posterior")$x),spike$x)
+  expect_equal(spike$mass,1-summary(fit)$components$post_prob[3])
+  expect_equal(layer(panels[[2]],"spike","prior")$mass,.5)
+  expect_null(layer(panels[[3]],"spike","posterior"))
+  line <- layer(panels[[1]],"line","prior")
+  rho <- stats::plogis(2*line$x)
+  expect_equal(line$y,rho*(1-rho),tolerance=1e-8)
+  expect_error(diagnostics_trace(fit,"nu",show_models=1),class="RoBTT_diagnostic_error")
+  grDevices::pdf(NULL)
+  on.exit(grDevices::dev.off())
+  for (data in unserialize(serialize(panels,NULL))) {
+    expect_s3_class(draw_tt_plot(data),"bt_plot_spec")
+    expect_true(inherits(draw_tt_plot(data,"ggplot"),"ggplot"))
+  }
+})
