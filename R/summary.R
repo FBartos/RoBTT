@@ -82,14 +82,9 @@ print.RoBTT <- function(x, ...) {
 
 .law_name <- function(x, short, remove_zero) {
   if (is.null(x)) return("Normal limit")
-  if (x$distribution=="point" && x$lower==0 && remove_zero) return("")
   if (inherits(x,"RoBTT_reference")) return(x$distribution)
-  if (short) return(x$distribution)
-  params <- paste(format(unlist(x$parameters),digits=4,trim=TRUE),collapse=", ")
-  support <- if (x$distribution!="point" && (is.finite(x$lower) || is.finite(x$upper))) {
-    sprintf(" [%g, %g]",x$lower,x$upper)
-  }
-  paste0(x$distribution,"(",params,")", support)
+  if (x$distribution=="point" && x$lower==0 && remove_zero) return("")
+  BayesTools::bt_law_info(x)[[if (short) "family_label" else "label"]]
 }
 
 .model_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE,
@@ -223,8 +218,38 @@ as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) 
   out
 }
 
-print.summary.RoBTT <- function(x, digits=4L, ...) {
-  for (table in .tables(x)) print(table, row.names=FALSE, digits=digits, ...)
+.summary_titles <- c(
+  components="Components summary:", models="Models overview:", diagnostics="Diagnostics overview:",
+  estimates="Model-averaged estimates:", estimates_group="Group estimates:",
+  estimates_conditional="Conditional estimates:")
+
+.print_table <- function(table, title, digits) {
+  shown <- lapply(names(table), function(id) {
+    value <- table[[id]]
+    if (grepl("BF(10|01)$",id)) return(BayesTools::bt_format_bf(value,digits,log=startsWith(id,"log_")))
+    text <- if (is.double(value)) formatC(value,digits=digits,format="f") else as.character(value)
+    ifelse(is.na(value),"",text)
+  })
+  names(shown) <- names(table)
+  # A plain component repeats the title. A path also names a model or a term.
+  if (!any(grepl("/", table$component))) shown$component <- NULL
+  cat("\n",title,"\n",sep="")
+  print(data.frame(shown,check.names=FALSE),row.names=FALSE)
+}
+
+print.summary.RoBTT <- function(x, digits=3L, ...) {
+  .no_dots(...)
+  digits <- .number(digits,"digits",0,integer=TRUE)
+  if (!is.null(x$call)) {
+    cat("Call:\n")
+    print(x$call)
+    cat("\n")
+  }
+  cat(x$title,"\n",sep="")
+  tables <- .tables(x)
+  for (id in names(tables)) if (nrow(tables[[id]])) {
+    .print_table(tables[[id]],if (id %in% names(.summary_titles)) .summary_titles[[id]] else paste0("Model ",id,":"),digits)
+  }
   if (any(x$removed>0)) cat("Excluded observations by group", x$removed, "\n")
   ids <- names(x$problems)[lengths(x$problems)>0]
   if (length(ids)) cat("Sampling warnings in", paste(ids,collapse=", "), "- inspect check_RoBTT().\n")
@@ -256,21 +281,6 @@ check_RoBTT <- function(fit) {
   invisible(if (length(msgs)) msgs else NULL)
 }
 
-.format_bf_value <- function(log_bf) {
-  bf <- exp(log_bf)
-  digits <- if (bf < 1) 3L else 2L
-  if (is.finite(bf) && round(bf, digits) != 0) {
-    return(format(round(bf, digits), nsmall=digits, trim=TRUE))
-  }
-  if (bf < 1) {
-    inv <- exp(-log_bf)
-    if (is.finite(inv)) paste0("1/", format(round(inv), scientific=FALSE, trim=TRUE))
-    else paste0("exp(", format(log_bf, digits=4, trim=TRUE), ")")
-  } else {
-    paste0("exp(", format(log_bf, digits=4, trim=TRUE), ")")
-  }
-}
-
 .is_standard_null_law <- function(model, id) {
   if (id == "nu") return(identical(model$family, "normal"))
   law <- model$laws[[id]]
@@ -296,7 +306,9 @@ check_RoBTT <- function(fit) {
     direction <- if (log_bf > 0) "in favor of" else "against"
     phrase <- sprintf("%s evidence %s %s", strength, direction, target)
   }
-  sprintf("%s, %s = %s", phrase, symbol, .format_bf_value(log_bf))
+  bf <- exp(log_bf)
+  value <- if (bf > 0 && is.finite(bf)) BayesTools::bt_format_bf(bf) else sprintf("exp(%.4g)", log_bf)
+  sprintf("%s, %s = %s", phrase, symbol, value)
 }
 
 interpret.RoBTT <- function(object, ...) {

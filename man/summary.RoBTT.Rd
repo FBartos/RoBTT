@@ -23,7 +23,7 @@ tt_samples(object, quantities = NULL, event = NULL, n = NULL, seed = NULL)
 \method{summary}{RoBTT}(object, type = "ensemble", conditional = FALSE,
   group_estimates = FALSE, probs = c(.025, .975), logBF = FALSE, BF01 = FALSE,
   short_name = FALSE, remove_spike_0 = FALSE, ...)
-\method{print}{summary.RoBTT}(x, digits = 4L, ...)
+\method{print}{summary.RoBTT}(x, digits = 3L, ...)
 \method{as.data.frame}{summary.RoBTT}(x, row.names = NULL, optional = FALSE, ...)
 \method{predict}{RoBTT}(object, ..., n = 1000L, seed = NULL, event = NULL,
   type = "response")

@@ -68,8 +68,8 @@ draw_tt_plot(panel, "ggplot")
 trace <- diagnostics_trace(fit, "delta", plot_type = "data")
 ```
 
-The numerical panel can be serialized independently of the fit.
-Atom probabilities are stored separately from continuous densities.
+The panel can be serialized independently of the fit. Point masses use a
+separate probability axis.
 
 ## Migration checks
 
@@ -77,5 +77,4 @@ Fits from older releases must be refitted. Run the package tests on an
 installed build and the four original-budget examples in
 `tests/scenarios/rewrite/ttests.R` separately. The examples compare the
 recorded reference tables without loading archived fit objects.
-The historical vignettes and earlier snapshots remain reference material
-for the coordinated release.
+The vignettes read cached fits from `models/`, which a release refits.

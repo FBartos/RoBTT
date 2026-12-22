@@ -26,14 +26,6 @@ knitr::opts_chunk$set(
 if(.Platform$OS.type == "windows"){
   knitr::opts_chunk$set(dev.args = list(type = "cairo"))
 }
-print_conditional <- function(fit, coef = "delta"){
-  with(fit, 
-       sprintf("%1$s, 95%% CI [%2$s, %3$s]",
-               format(round(mean(RoBTT$posterior[[coef]]), 2), nsmall = 3),
-               format(round(quantile(RoBTT$posterior[[coef]], 0.025), 2), nsmall = 2),
-               format(round(quantile(RoBTT$posterior[[coef]], 0.975), 2), nsmall = 2)
-       ))
-} 
 ```
 
 ```{r include = FALSE, eval = FALSE}

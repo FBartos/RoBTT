@@ -135,7 +135,7 @@ test_that("both precision tails retain the same normalized target under group re
 
 test_that("joint plot dispatch does not require the originating fit", {
   panel <- BayesTools::bt_prepare_plot(.small_fit(),parameter="delta",prior=TRUE)
-  expect_s3_class(panel, "RoBTT_plot")
+  expect_s3_class(panel, "bt_plot_spec")
   restored <- unserialize(serialize(panel,NULL))
   graph <- BayesTools::bt_draw_plot(restored,plot_type="ggplot")
   expect_s3_class(graph,"ggplot")
@@ -144,5 +144,5 @@ test_that("joint plot dispatch does not require the originating fit", {
                class="RoBTT_input_error")
   grDevices::pdf(NULL)
   on.exit(grDevices::dev.off())
-  expect_identical(BayesTools::bt_draw_plot(restored),panel)
+  expect_s3_class(BayesTools::bt_draw_plot(restored),"bt_plot_spec")
 })

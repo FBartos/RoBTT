@@ -19,6 +19,6 @@ operation. Refit analyses from before schema 2.
   only the detached panel and display preferences.
 
 Check the installed package with the source test suite. Run
-`tests/scenarios/rewrite/ttests.R` separately. Historical plots, results
-and vignettes are retained as release references. Run development checks
+`tests/scenarios/rewrite/ttests.R` separately. Historical plots and results
+are retained as release references. Run development checks
 without building vignettes. Never approve new snapshots automatically.
