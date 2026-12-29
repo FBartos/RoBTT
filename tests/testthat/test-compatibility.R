@@ -32,7 +32,7 @@ test_that("summary, interpret, check_RoBTT and is_JASP follow the restored publi
                          clean_res, clean$settings)
   expect_silent(res_clean <- check_RoBTT(clean_fit))
   expect_null(res_clean)
-  expect_true(is.data.frame(summary(clean_fit, type = "diagnostics")$diagnostics))
+  expect_true(inherits(summary(clean_fit, type = "diagnostics")$diagnostics, "bt_table"))
 
   noisy_res <- clean_res
   noisy_res[[1L]]$messages <- "Synthetic diagnostic message."
@@ -223,4 +223,11 @@ test_that("character prior line types and abbreviated diagnostic types render cl
   expect_s3_class(diagnostics(fit, "mu", "d", show_models = 1L, plot_type = "data"), "bt_plot_spec")
   expect_s3_class(diagnostics(fit, "mu", "a", show_models = 1L, plot_type = "data"), "bt_plot_spec")
   expect_error(diagnostics(fit, "mu", "cat", show_models = 1L, plot_type = "data"), class = "RoBTT_input_error")
+
+  # Plain-data summary (no language attribute), $call works, logical columns preserved, single-line warnings
+  s_tt <- summary(fit)
+  expect_null(attr(s_tt, "robtt_call", exact = TRUE))
+  expect_true(is.call(s_tt$call))
+  s_diag <- summary(fit, type = "diagnostics")
+  expect_false(any(grepl("\n", s_diag$diagnostics$warnings, fixed = TRUE)))
 })

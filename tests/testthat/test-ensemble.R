@@ -64,9 +64,9 @@ test_that("ensemble and conditional summaries use exact posterior model masses",
   }
   expect_equal(nrow(summary(fit,type="models")$models),8L)
   expect_equal(nrow(as.data.frame(summary(fit,type="individual"))),8L*6L)
-  expect_true(is.data.frame(summary(fit,type="d")$diagnostics))
+  expect_true(inherits(summary(fit,type="d")$diagnostics, "bt_table"))
   expect_true(all(c("component","parameter","R_hat","ESS","divergences") %in%
-                    names(summary(fit,type="d")$diagnostics)))
+                    colnames(summary(fit,type="d")$diagnostics)))
   msgs <- suppressWarnings(check_RoBTT(fit))
   expect_true(is.null(msgs) || is.character(msgs))
   txt <- interpret(fit)
