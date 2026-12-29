@@ -214,14 +214,14 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 }
 
 .summary_titles <- c(
-  components="Components summary:", models="Models overview:", diagnostics="Diagnostics overview:",
-  estimates="Model-averaged estimates:", estimates_group="Group estimates:",
-  estimates_conditional="Conditional estimates:")
+  components="Components summary", models="Models overview", diagnostics="Diagnostics overview",
+  estimates="Model-averaged estimates", estimates_group="Group estimates",
+  estimates_conditional="Conditional estimates")
 
 .summary_record <- function(tables, problems=NULL, removed=NULL, call=NULL, title="Robust Bayesian t-test") {
   bt_tbls <- list()
   for (id in names(tables)) {
-    ttl <- if (id %in% names(.summary_titles)) .summary_titles[[id]] else paste0("Model ", id, ":")
+    ttl <- if (id %in% names(.summary_titles)) .summary_titles[[id]] else paste0("Model ", id)
     bt_tbls[[id]] <- .robtt_bt_table(tables[[id]], id, ttl)
   }
   notes <- character(0)
@@ -323,7 +323,7 @@ print.summary.RoBTT <- function(x, digits = NULL, ...) {
     cat("\n")
   }
   printer <- utils::getS3method("print", "bt_table_set")
-  printer(x, digits = digits, na.print = "")
+  printer(x, digits = digits, na.print = "-")
   invisible(x)
 }
 
