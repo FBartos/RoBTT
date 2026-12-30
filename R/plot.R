@@ -194,6 +194,7 @@
 #'   the drawn specification or a list of specifications invisibly.
 #'   With `"ggplot"` the result is a ggplot object or a collection of them.
 #'   With `"data"` the result is the supplied specification or collection.
+#' @inheritSection plot.RoBTT Fixed degrees of freedom
 #' @seealso [plot.RoBTT()], [diagnostics()].
 prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
                             transform_rho=FALSE, conditional=FALSE, prior=FALSE,
@@ -247,8 +248,16 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #' @details Continuous curves are kernel density estimates for display.
 #' Each model contributes in proportion to its posterior probability.
 #' Point masses follow the declared priors and use the probability axis.
-#' Normal models contribute a spike at `Inf` for `nu`. Prior curves use
-#' analytical densities with the inverse Jacobian on the log SD-ratio scale.
+#' For `nu`, the Normal limit is represented by a spike. Prior curves
+#' use analytical densities with the inverse Jacobian on the log SD-ratio
+#' scale.
+#'
+#' @section Fixed degrees of freedom:
+#' With a continuous Student prior, the `Inf` tick marks the Normal spike.
+#' When comparing Normal models with a fixed Student distribution, the
+#' plot can instead label the finite spike `Inf` or merge the two spikes.
+#' Use `summary(fit, type = "models")` for the model probabilities and
+#' `tt_samples(fit, "nu")` for the degrees of freedom in this case.
 #' @return The drawn specification invisibly for `"base"`, a ggplot object
 #'   for `"ggplot"` or the prepared `bt_plot_spec` for `"data"`.
 #' @seealso [prepare_tt_plot()], [diagnostics()].

@@ -63,7 +63,8 @@ Any finite endpoint selects the truncated defaults. Windows from
 
 \item{models}{Include a table of individual models with their likelihoods,
 priors and prior probabilities. The null precedes the alternative, with
-\code{nu} varying fastest, then \code{rho}, then \code{delta}.}
+\code{nu} varying fastest, then \code{rho}, then \code{delta}. Student prior labels
+refer to degrees of freedom minus two.}
 
 \item{silent}{Suppress printing the tables.}
 }

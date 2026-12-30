@@ -35,7 +35,8 @@
 and model-averaged estimates for parameters whose alternative has
 positive prior probability.
 \item \code{"models"} gives each model's family, priors, prior and posterior
-probabilities, log marginal likelihood and Bayes factor.
+probabilities, log marginal likelihood and Bayes factor. Student
+prior labels describe \code{nu - 2}. Estimates and draws report \code{nu}.
 \item \code{"individual"} gives estimates of \code{delta}, \code{rho}, \code{nu}, \code{mu}, \code{sigma2}
 and \code{pooled_sigma} in each model.
 \item \code{"diagnostics"} reports bulk and tail effective sample sizes, R-hat,

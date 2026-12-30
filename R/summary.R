@@ -158,7 +158,8 @@ print.RoBTT <- function(x, ...) {
 #' @inheritParams RoBTT
 #' @param models Include a table of individual models with their likelihoods,
 #'   priors and prior probabilities. The null precedes the alternative, with
-#'   `nu` varying fastest, then `rho`, then `delta`.
+#'   `nu` varying fastest, then `rho`, then `delta`. Student prior labels
+#'   refer to degrees of freedom minus two.
 #' @param silent Suppress printing the tables.
 #' @return A `summary.RoBTT` object, invisibly. Its `components` table shows
 #'   model counts and prior probabilities for each alternative. Set
@@ -314,7 +315,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #'     and model-averaged estimates for parameters whose alternative has
 #'     positive prior probability.
 #'   * `"models"` gives each model's family, priors, prior and posterior
-#'     probabilities, log marginal likelihood and Bayes factor.
+#'     probabilities, log marginal likelihood and Bayes factor. Student
+#'     prior labels describe `nu - 2`. Estimates and draws report `nu`.
 #'   * `"individual"` gives estimates of `delta`, `rho`, `nu`, `mu`, `sigma2`
 #'     and `pooled_sigma` in each model.
 #'   * `"diagnostics"` reports bulk and tail effective sample sizes, R-hat,

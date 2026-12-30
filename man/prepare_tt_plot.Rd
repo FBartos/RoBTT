@@ -76,6 +76,15 @@ or chain diagnostics. A second R process can draw it without the fit,
 the original data or the sampling engine. \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_prepare_plot()}}
 accepts the fit and \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_draw_plot()}} accepts the specification.
 }
+\section{Fixed degrees of freedom}{
+
+With a continuous Student prior, the \code{Inf} tick marks the Normal spike.
+When comparing Normal models with a fixed Student distribution, the
+plot can instead label the finite spike \code{Inf} or merge the two spikes.
+Use \code{summary(fit, type = "models")} for the model probabilities and
+\code{tt_samples(fit, "nu")} for the degrees of freedom in this case.
+}
+
 \seealso{
 \code{\link[=plot.RoBTT]{plot.RoBTT()}}, \code{\link[=diagnostics]{diagnostics()}}.
 }

@@ -55,9 +55,19 @@ The default plot shows the standardized mean difference \code{delta}.
 Continuous curves are kernel density estimates for display.
 Each model contributes in proportion to its posterior probability.
 Point masses follow the declared priors and use the probability axis.
-Normal models contribute a spike at \code{Inf} for \code{nu}. Prior curves use
-analytical densities with the inverse Jacobian on the log SD-ratio scale.
+For \code{nu}, the Normal limit is represented by a spike. Prior curves
+use analytical densities with the inverse Jacobian on the log SD-ratio
+scale.
 }
+\section{Fixed degrees of freedom}{
+
+With a continuous Student prior, the \code{Inf} tick marks the Normal spike.
+When comparing Normal models with a fixed Student distribution, the
+plot can instead label the finite spike \code{Inf} or merge the two spikes.
+Use \code{summary(fit, type = "models")} for the model probabilities and
+\code{tt_samples(fit, "nu")} for the degrees of freedom in this case.
+}
+
 \examples{
 \dontrun{
 # A short illustrative fit treating the two columns as independent groups
