@@ -48,7 +48,7 @@ Imports:
     rstan(>= 2.26.0),
     rstantools(>= 1.5.0),
     RcppParallel (>= 5.0.1),
-    BayesTools (>= 1.0.0.9000),
+    BayesTools (>= 1.0.0.9007),
     posterior,
     methods,
     parallel

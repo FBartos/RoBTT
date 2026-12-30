@@ -11,7 +11,7 @@ test_that("quantile requests survive scientific formatting and keep their numeri
     table <- summary(fit,probs=probs,conditional=TRUE,group_estimates=TRUE)
     keys <- c("CI_1e-04","CI_0.9999","CI_0.5","CI_0.025","CI_0.975")
     for (out in list(table$estimates,table$estimates_group,table$estimates_conditional)) {
-      expect_true(all(keys %in% names(out)))
+      expect_true(all(keys %in% colnames(out)))
       expect_equal(out$Median,out[[keys[3L]]])
     }
     delta <- table$estimates[table$estimates$parameter=="delta", keys]

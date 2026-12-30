@@ -149,9 +149,93 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   out
 }
 
+.robtt_bt_table <- function(df, id, title) {
+  if (is.null(df) || !is.data.frame(df)) return(NULL)
+  n <- nrow(df)
+  comp_vec <- if ("component" %in% names(df)) as.character(df$component) else rep(id, n)
+  param_vec <- if ("parameter" %in% names(df)) as.character(df$parameter) else as.character(seq_len(n))
+  show_comp <- any(grepl("/", comp_vec, fixed = TRUE))
+  data_cols <- setdiff(names(df), "component")
+  if (show_comp) data_cols <- c("component", data_cols)
+  clean <- as.data.frame(lapply(data_cols, function(nm) {
+    v <- df[[nm]]
+    if (is.logical(v)) { attributes(v) <- NULL; v }
+    else if (is.factor(v)) as.character(v)
+    else if (is.integer(v)) { attributes(v) <- NULL; v }
+    else if (is.numeric(v)) { attributes(v) <- NULL; v }
+    else as.character(v)
+  }), stringsAsFactors = FALSE, check.names = FALSE, optional = TRUE)
+  names(clean) <- data_cols
+  rownames(clean) <- NULL
+
+  col_specs <- lapply(data_cols, function(nm) {
+    v <- clean[[nm]]
+    if (grepl("BF(10|01)$", nm)) {
+      is_log <- startsWith(nm, "log_")
+      is_01 <- endsWith(nm, "01")
+      lbl <- if (is_log) paste0("log(", if (is_01) "BF01" else "BF10", ")") else nm
+      return(BayesTools::bt_column_spec(
+        nm, lbl, type = "bf",
+        bf = list(kind = "inclusion", direction = if (is_01) "01" else "10",
+                  scale = if (is_log) "log" else "linear"),
+        export_name = nm
+      ))
+    }
+    if (startsWith(nm, "CI_")) {
+      p_val <- suppressWarnings(as.numeric(sub("^CI_", "", nm)))
+      iv <- if (is.finite(p_val) && p_val >= 0 && p_val <= 1) list(kind = "CI", probability = p_val) else NULL
+      return(BayesTools::bt_column_spec(nm, nm, type = "number", interval = iv, export_name = nm))
+    }
+    tp <- if (nm %in% c("prior_prob", "post_prob")) "prob"
+      else if (nm %in% c("n_models", "divergences", "at_max_depth")) "integer"
+      else if (nm == "ESS") "ess"
+      else if (nm %in% c("R_hat", "Rhat")) "rhat"
+      else if (nm == "MCMC_error") "mcse"
+      else if (is.logical(v)) "logical"
+      else if (is.integer(v)) "integer"
+      else if (is.numeric(v)) "number"
+      else "string"
+    BayesTools::bt_column_spec(nm, nm, type = tp, export_name = nm)
+  })
+
+  rows_df <- data.frame(
+    id = if (n) paste0(id, ":", seq_len(n)) else character(0),
+    component = comp_vec,
+    parameter = param_vec,
+    label = param_vec,
+    role = rep(if (id == "components") "inclusion" else if (id == "models") "model" else "estimate", n),
+    stringsAsFactors = FALSE
+  )
+  BayesTools::bt_table(
+    id = id, data = clean, columns = col_specs, rows = rows_df,
+    title = title, component = if (n) comp_vec[1L] else id,
+    metadata = list(show_row_names = FALSE)
+  )
+}
+
+.summary_titles <- c(
+  components="Components summary", models="Models overview", diagnostics="Diagnostics overview",
+  estimates="Model-averaged estimates", estimates_group="Group estimates",
+  estimates_conditional="Conditional estimates")
+
 .summary_record <- function(tables, problems=NULL, removed=NULL, call=NULL, title="Robust Bayesian t-test") {
-  structure(c(list(call=call, title=title), tables, list(problems=problems, removed=removed)),
-            class="summary.RoBTT")
+  bt_tbls <- list()
+  for (id in names(tables)) {
+    ttl <- if (id %in% names(.summary_titles)) .summary_titles[[id]] else paste0("Model ", id)
+    bt_tbls[[id]] <- .robtt_bt_table(tables[[id]], id, ttl)
+  }
+  notes <- character(0)
+  if (any(removed > 0)) notes <- c(notes, paste("Excluded observations by group", paste(removed, collapse = " ")))
+  prob_ids <- names(problems)[lengths(problems) > 0]
+  if (length(prob_ids)) notes <- c(notes, paste0("Sampling warnings in ", paste(prob_ids, collapse = ", "), " - inspect check_RoBTT()."))
+  call_txt <- if (!is.null(call)) paste(deparse(call), collapse = "\n") else NULL
+  res <- BayesTools::bt_table_set(
+    tables = bt_tbls, id = "summary.RoBTT", title = title,
+    warnings = as.list(notes),
+    metadata = list(call_text = call_txt, problems = problems, removed = removed)
+  )
+  class(res) <- c("summary.RoBTT", class(res))
+  res
 }
 
 summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_estimates=FALSE,
@@ -205,54 +289,41 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
   .summary_record(tables, object$problems, object$observations$removed, call=object$call)
 }
 
-.tables <- function(x) Filter(is.data.frame, unclass(x))
+`$.summary.RoBTT` <- function(x, name) {
+  if (identical(name, "call")) {
+    txt <- .subset2(x, "metadata")$call_text
+    return(if (is.character(txt) && length(txt) == 1L && nzchar(txt)) tryCatch(str2lang(txt), error = function(e) NULL) else NULL)
+  }
+  if (name %in% c("problems", "removed")) return(.subset2(x, "metadata")[[name]])
+  NextMethod("$")
+}
+
+`[[.summary.RoBTT` <- function(x, i, ...) {
+  if (...length() == 0L && is.character(i) && length(i) == 1L) {
+    if (identical(i, "call")) {
+      txt <- .subset2(x, "metadata")$call_text
+      return(if (is.character(txt) && length(txt) == 1L && nzchar(txt)) tryCatch(str2lang(txt), error = function(e) NULL) else NULL)
+    }
+    if (i %in% c("problems", "removed")) return(.subset2(x, "metadata")[[i]])
+  }
+  NextMethod("[[")
+}
 
 as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) {
-  tables <- .tables(x)
-  keys <- unique(unlist(lapply(tables,names)))
-  out <- do.call(rbind,lapply(tables,function(item) {
-    for (id in setdiff(keys,names(item))) item[[id]] <- rep(NA, nrow(item))
-    item[keys]
-  }))
-  rownames(out) <- row.names
-  out
+  NextMethod("as.data.frame")
 }
 
-.summary_titles <- c(
-  components="Components summary:", models="Models overview:", diagnostics="Diagnostics overview:",
-  estimates="Model-averaged estimates:", estimates_group="Group estimates:",
-  estimates_conditional="Conditional estimates:")
-
-.print_table <- function(table, title, digits) {
-  shown <- lapply(names(table), function(id) {
-    value <- table[[id]]
-    if (grepl("BF(10|01)$",id)) return(BayesTools::bt_format_bf(value,digits,log=startsWith(id,"log_")))
-    text <- if (is.double(value)) formatC(value,digits=digits,format="f") else as.character(value)
-    ifelse(is.na(value),"",text)
-  })
-  names(shown) <- names(table)
-  # A plain component repeats the title. A path also names a model or a term.
-  if (!any(grepl("/", table$component))) shown$component <- NULL
-  cat("\n",title,"\n",sep="")
-  print(data.frame(shown,check.names=FALSE),row.names=FALSE)
-}
-
-print.summary.RoBTT <- function(x, digits=3L, ...) {
+print.summary.RoBTT <- function(x, digits = NULL, ...) {
   .no_dots(...)
-  digits <- .number(digits,"digits",0,integer=TRUE)
-  if (!is.null(x$call)) {
+  if (!is.null(digits)) digits <- .number(digits, "digits", 0, integer = TRUE)
+  cl <- x$call
+  if (!is.null(cl)) {
     cat("Call:\n")
-    print(x$call)
+    print(cl)
     cat("\n")
   }
-  cat(x$title,"\n",sep="")
-  tables <- .tables(x)
-  for (id in names(tables)) if (nrow(tables[[id]])) {
-    .print_table(tables[[id]],if (id %in% names(.summary_titles)) .summary_titles[[id]] else paste0("Model ",id,":"),digits)
-  }
-  if (any(x$removed>0)) cat("Excluded observations by group", x$removed, "\n")
-  ids <- names(x$problems)[lengths(x$problems)>0]
-  if (length(ids)) cat("Sampling warnings in", paste(ids,collapse=", "), "- inspect check_RoBTT().\n")
+  printer <- utils::getS3method("print", "bt_table_set")
+  printer(x, digits = digits, na.print = "-")
   invisible(x)
 }
 
@@ -264,7 +335,7 @@ print.summary.RoBTT <- function(x, digits=3L, ...) {
     data.frame(component=paste0("diagnostics/",id), d$parameters, divergences=d$divergences,
                at_max_depth=d$depth, logml=model$logml,
                max_mcse_logml=model$bridge_mcse, min_overlap=model$overlap,
-               warnings=paste(fit$problems[[id]],collapse="\n"))
+               warnings=paste(gsub("[\r\n]+", " ", fit$problems[[id]]), collapse="; "))
   })
   do.call(rbind,out)
 }
