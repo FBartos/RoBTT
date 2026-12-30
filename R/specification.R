@@ -162,6 +162,19 @@
   list(groups=groups, N=N, average=average, ss=ss, window=bounds, removed=removed)
 }
 
+#' Specify a point null or the Normal likelihood
+#'
+#' Use `prior_none()` in either hypothesis role to fix `delta` at zero,
+#' fix `rho` at one half or select the Normal likelihood for `nu`.
+#' Normal models report infinite degrees of freedom. To omit the
+#' hypothesis entirely, supply `NULL` instead.
+#'
+#' @inheritParams prior
+#' @return A `RoBTT_absent` marker containing the weight. [RoBTT()] and
+#'   [check_setup()] interpret the marker according to the parameter.
+#' @examples
+#' check_setup(prior_nu_null = prior_none(prior_weights = 2))
+#' @seealso [prior()], [RoBTT()].
 prior_none <- function(prior_weights = 1) {
   weight <- .number(prior_weights, "prior_weights", 0)
   if (weight == 0) .tt_error("Use NULL to omit a hypothesis or specify a positive weight.")
@@ -177,6 +190,50 @@ prior_none <- function(prior_weights = 1) {
             class="RoBTT_reference")
 }
 
+#' Create a prior distribution
+#'
+#' [BayesTools::prior()] is re-exported for specifying priors in [RoBTT()].
+#' Use `plot()` to inspect a scalar prior before fitting.
+#'
+#' @name prior
+#' @aliases NULL prior
+#' @usage prior(distribution, parameters, truncation = list(lower = -Inf, upper = Inf),
+#'   prior_weights = 1)
+#' @param distribution Name of a distribution supported by [RoBTT()].
+#' @param parameters List of parameters, named or in the order shown.
+#'
+#'   * `"point"` takes `location`.
+#'   * `"normal"` takes `mean` and `sd`.
+#'   * `"lognormal"` takes `meanlog` and `sdlog`.
+#'   * `"cauchy"` takes `location` and `scale`.
+#'   * Student `"t"` takes `location`, `scale` and `df`.
+#'   * `"gamma"` takes `shape` and `rate`.
+#'   * `"invgamma"` takes `shape` and `scale`.
+#'   * `"beta"` takes `alpha` and `beta`.
+#'   * `"exponential"` (or `"exp"`) takes `rate`.
+#'   * `"uniform"` takes `lower` and `upper` (or `a` and `b`).
+#'
+#'   For gamma and exponential priors a named `scale` can replace `rate`.
+#' @param truncation List of `lower` and `upper` bounds on the prior,
+#'   intersected with its support. Use the `truncation` argument of
+#'   [RoBTT()] for limits on observations.
+#' @param prior_weights Positive relative weight for this hypothesis.
+#'   [RoBTT()] multiplies the weights for `delta`, `rho` and `nu` in each
+#'   model and normalizes across models.
+#'
+#' @details Use continuous priors for `mu` and `sigma2`. The precision
+#' fraction `rho` must lie strictly between zero and one. Reference
+#' variance `sigma2` and Student degrees of freedom minus two must be
+#' positive. [RoBTT()] and [check_setup()] warn and truncate priors that
+#' extend outside these ranges, and reject those with no mass inside.
+#' @return For these distributions, a `bt_law` with the distribution name,
+#'   parameters, bounds and weight.
+#' @seealso [prior_none()], [check_setup()], [BayesTools::prior()].
+#' @examples
+#' p1 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1))
+#' p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
+#'             truncation = list(lower = 0, upper = Inf))
+#' plot(p1)
 .laws <- c("normal", "lognormal", "cauchy", "t", "gamma", "invgamma",
            "uniform", "beta", "exponential", "flat", "inverse_variance")
 .components <- c(delta="Effect", rho="Heterogeneity", nu="Outliers")
@@ -244,6 +301,20 @@ prior_none <- function(prior_weights = 1) {
   w/sum(w)
 }
 
+#' Convert the precision fraction to a log standard deviation ratio
+#'
+#' Transform group one's precision fraction `rho` to the natural logarithm
+#' of the population SD in group two divided by that in group one.
+#'
+#' @usage rho2logsdr
+#' @format A list of three functions, each taking one numeric argument `x`.
+#' @return `fun` maps a fraction in (0, 1) to the log SD ratio. `inv`
+#'   maps a log SD ratio back to a fraction. `jac` returns the derivative
+#'   of `fun` evaluated at a fraction.
+#' @examples
+#' rho2logsdr$fun(0.5)
+#' rho2logsdr$inv(0)
+#' @seealso [plot.RoBTT()].
 rho2logsdr <- list(
   fun=function(x) (log(x) - log1p(-x))/2,
   inv=function(x) stats::plogis(2*x),
