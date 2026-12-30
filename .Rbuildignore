@@ -18,3 +18,4 @@ README.Rmd
 ^README\.md$
 ^AGENTS\.md$
 ^\.git$
+^maths$
