@@ -170,7 +170,7 @@
 #' hypothesis entirely, supply `NULL` instead.
 #'
 #' @inheritParams prior
-#' @return A `RoBTT_absent` marker containing the weight. [RoBTT()] and
+#' @return A list of class `RoBTT_absent` with one field, `weight`. [RoBTT()] and
 #'   [check_setup()] interpret the marker according to the parameter.
 #' @examples
 #' check_setup(prior_nu_null = prior_none(prior_weights = 2))
@@ -206,37 +206,57 @@ prior_none <- function(prior_weights = 1) {
 #' @usage prior(distribution, parameters, truncation = list(lower = -Inf, upper = Inf),
 #'   prior_weights = 1)
 #' @param distribution Name of a distribution supported by [RoBTT()].
-#' @param parameters List of parameters, named or in the order shown.
+#'   Names are case insensitive. Spaces, dots, underscores and hyphens
+#'   are ignored.
+#' @param parameters List of finite numbers, all named or all in the order
+#'   shown. Standard deviations, scales, shapes, rates, degrees of freedom
+#'   and both beta parameters must be positive.
 #'
-#'   * `"point"` takes `location`.
-#'   * `"normal"` takes `mean` and `sd`.
-#'   * `"lognormal"` takes `meanlog` and `sdlog`.
+#'   * `"point"` (or `"spike"`) takes `location`.
+#'   * `"normal"` (or `"norm"`) takes `mean` and `sd`.
+#'   * `"lognormal"` (or `"lnorm"`) takes `meanlog` and `sdlog` on the
+#'     natural log scale.
 #'   * `"cauchy"` takes `location` and `scale`.
-#'   * Student `"t"` takes `location`, `scale` and `df`.
+#'   * `"t"` (also `"student"` or `"studentt"`) takes `location`, `scale`
+#'     and `df`. The Cauchy distribution is the special case with `df = 1`.
 #'   * `"gamma"` takes `shape` and `rate`.
-#'   * `"invgamma"` takes `shape` and `scale`.
+#'   * `"invgamma"` (or `"inversegamma"`) takes `shape` and `scale`.
 #'   * `"beta"` takes `alpha` and `beta`.
 #'   * `"exponential"` (or `"exp"`) takes `rate`.
-#'   * `"uniform"` takes `lower` and `upper` (or `a` and `b`).
+#'   * `"uniform"` (or `"unif"`) takes increasing bounds `lower` and `upper`
+#'     (or `a` and `b`) with finite width.
 #'
 #'   For gamma and exponential priors a named `scale` can replace `rate`.
+#'   The constructor stores its reciprocal as `rate`.
 #' @param truncation List of `lower` and `upper` bounds on the prior,
-#'   intersected with its support. Use the `truncation` argument of
-#'   [RoBTT()] for limits on observations.
-#' @param prior_weights Positive relative weight for this hypothesis.
+#'   intersected with its support. Omitted bounds default to `-Inf` and
+#'   `Inf`, respectively. A point must remain inside the bounds. A continuous
+#'   prior must retain at least `1e-8` of its original probability or the
+#'   constructor can raise `BayesTools_prior_truncation_mass`. Use the
+#'   `truncation` argument of [RoBTT()] for limits on observations.
+#' @param prior_weights Positive finite relative weight for this hypothesis.
 #'   [RoBTT()] multiplies the weights for `delta`, `rho` and `nu` in each
-#'   model and normalizes across models.
+#'   model and normalizes across models. Weights on the common priors
+#'   for `mu` and `sigma2` do not enter this calculation.
 #'
 #' @details Use continuous priors for `mu` and `sigma2`. The precision
 #' fraction `rho` must lie strictly between zero and one. Reference
 #' variance `sigma2` and Student degrees of freedom minus two must be
-#' positive. [RoBTT()] and [check_setup()] warn and truncate priors that
-#' extend outside these ranges, and reject those with no mass inside.
-#' @return For these distributions, a `bt_law` with the distribution name,
-#'   parameters, bounds and weight.
-#' @seealso [prior_none()], [check_setup()], [BayesTools::prior()].
+#' positive. [RoBTT()] and [check_setup()] reject priors with no mass in
+#' the required range. For partial overlap they issue `RoBTT_truncated_prior`
+#' and apply the tighter bounds. The same minimum probability applies.
+#' Use [prior_none()] for the Normal likelihood. A finite point at three
+#' for `nu` specifies a Student likelihood with five degrees of freedom.
+#' @return For these distributions, a list of class `bt_law` with fields
+#'   `distribution`, `parameters`, `weight`, `lower`, `upper` and `contrast`
+#'   (here `NULL`).
+#' @seealso [prior_none()], [check_setup()], [BayesTools::prior()],
+#'   [BayesTools::plot.bt_law()], [stats::Normal], [stats::Lognormal],
+#'   [stats::Cauchy], [stats::Beta], [stats::Exponential], [stats::Gamma].
 #' @examples
+#' # A Normal prior with mean one and SD one
 #' p1 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1))
+#' # Restrict the same prior to nonnegative values
 #' p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
 #'             truncation = list(lower = 0, upper = Inf))
 #' plot(p1)
@@ -305,10 +325,13 @@ prior_none <- function(prior_weights = 1) {
 #'
 #' Transform group one's precision fraction `rho` to the natural logarithm
 #' of the population SD in group two divided by that in group one.
+#' Equal SDs give zero. A positive value means that group two has the
+#' larger SD. These SDs describe the populations before truncation.
 #'
 #' @usage rho2logsdr
 #' @format A list of three functions, each taking one numeric argument `x`.
-#' @return `fun` maps a fraction in (0, 1) to the log SD ratio. `inv`
+#' @return `fun` maps a fraction in (0, 1) to the log SD ratio
+#'   \eqn{\log(x/(1-x))/2}. `inv`
 #'   maps a log SD ratio back to a fraction. `jac` returns the derivative
 #'   of `fun` evaluated at a fraction.
 #' @examples
