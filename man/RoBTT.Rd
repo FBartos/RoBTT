@@ -121,11 +121,14 @@ one. Truncated Student probabilities use these same scales. At
 least one group needs observations that differ. When all \eqn{n} observations
 of the other group are equal, its likelihood is unbounded as its SD approaches
 zero. The posterior of models with unequal variances is then proper only for
-\eqn{n \le 2}{n <= 2} under the default \code{prior_rho}, and in general when
-the prior density of rho falls fast enough at the end where this SD is zero.
-\code{prior_rho = NULL} fits equal variances only. For Student models, at most
+\eqn{n \le 2}{n <= 2} under the default priors without truncation, and in general
+when the prior densities of rho and of the reference variance fall fast enough
+where this SD is zero, for example when \code{prior_sigma2} has a positive lower
+limit. Otherwise the call fails. \code{prior_rho = NULL} fits equal variances only.
+A group whose observations all lie on a truncation limit is refused under any prior. For Student models, at most
 two-thirds of the retained observations in a group of two or more may share the
-same value. Beyond that, the posterior can be improper when the degrees of
+same value, and fewer if it is also the value of a single observation in the other
+group. Beyond that, the posterior can be improper when the degrees of
 freedom are close to two. \code{prior_nu = NULL} fits Normal models only.
 }
 \value{

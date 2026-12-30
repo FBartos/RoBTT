@@ -270,11 +270,38 @@ test_that("single and equal observations have the evidence of direct integration
   expect_silent(.check_equal_groups(three, plan(prior("beta", list(1, 1), list(.1, 1)))))
   expect_silent(.check_equal_groups(three, plan(NULL)))
 
+  # A prior of the variance that keeps it from zero, or falls fast enough, also
+  # makes the posterior proper. Beta(1, 1) and an exponential add up to 2 > (n - 1) / 2.
+  priors <- function(rho, mu = NULL, sigma2 = NULL) .plan(NULL, rho, NULL, prior("point", list(0)), prior("point", list(.5)), prior_none(), mu, sigma2, FALSE)
+  equal <- function(n, value = 2) .observations(y, rep(value, n), NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  uniform <- prior("beta", list(1, 1))
+  expect_silent(.check_equal_groups(equal(4), priors(uniform, sigma2 = prior("exponential", list(1)))))
+  expect_error(.check_equal_groups(equal(5), priors(uniform, sigma2 = prior("exponential", list(1)))), "5 retained", class = "RoBTT_input_error")
+  expect_silent(.check_equal_groups(equal(9), priors(uniform, sigma2 = prior("uniform", list(.1, 2)))))
+  # The evidence, integrated over the mean and the variance, as rho approaches zero
+  evidence <- function(rho, law) {
+    stats::integrate(function(log_v) vapply(exp(log_v), function(v) {
+      a <- 2 * rho * length(y) / v
+      b <- 2 * (1 - rho) * 3 / v
+      exp(BayesTools::bt_log_density(law, v)) * v * (rho / v)^(length(y) / 2) * v^(-3 / 2) *
+        exp(-rho * sum((y - mean(y))^2) / v - a * b / (a + b) * (2 - mean(y))^2 / 2) / sqrt(a + b)
+    }, 0), log(rho) - 8, log(rho) + 25, rel.tol = 1e-8, subdivisions = 1000L)$value
+  }
+  ratio <- vapply(c(1e-5, 1e-6), evidence, 0, law = prior("exponential", list(1)))
+  expect_equal(ratio[1L], ratio[2L], tolerance = .01)
+
+  # An unbounded density of the mean at the equal value adds to the likelihood.
+  root <- prior("gamma", list(.5, 1))
+  expect_error(.check_equal_groups(equal(2, 0), priors(prior("beta", list(.6, 1)), mu = root)), "2 retained", class = "RoBTT_input_error")
+  expect_error(.check_equal_groups(equal(1, 0), priors(prior("beta", list(.2, .2)), mu = root)), "single observation", class = "RoBTT_input_error")
+  expect_silent(.check_equal_groups(equal(2, 1), priors(prior("beta", list(.6, 1)), mu = root)))
+  expect_silent(.check_equal_groups(equal(1, 0), priors(uniform, mu = root)))
+
   # A single observation joins two thirds of equal ones.
   student <- .plan(NULL, NULL, prior("exponential", list(1)), prior("point", list(0)), prior("point", list(.5)), prior_none(), NULL, NULL, FALSE)
   single <- function(x) .check_student_ties(.observations(x, c(5, 5, 7), NULL, NULL, NULL, NULL, NULL, NULL, NULL), student)
   expect_silent(single(4))
-  expect_error(single(5), "two-thirds", class = "RoBTT_input_error")
+  expect_error(single(5), "2 of 3) equal the single observation in group 1", fixed = TRUE, class = "RoBTT_input_error")
 })
 
 test_that("priors that extend beyond the valid range are truncated with a warning", {

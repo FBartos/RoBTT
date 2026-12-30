@@ -10,12 +10,11 @@
 
 # A warning about the specification is printed before the models are fitted.
 .tt_warn_now <- function(message, class) {
-  condition <- warningCondition(message, class = c(class, "RoBTT_warning"), call = NULL)
-  withRestarts({
-    signalCondition(condition)
-    warning(message, call. = FALSE, immediate. = TRUE)
-  }, muffleWarning = function() NULL)
-  invisible(NULL)
+  if (getOption("warn") == 0) {
+    old <- options(warn = 1)
+    on.exit(options(old))
+  }
+  .tt_warn(message, class)
 }
 
 .flag <- function(value, label) {

@@ -164,22 +164,33 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
-# The likelihood of n equal observations grows as 1 / SD^(n - 1) when their
-# group SD approaches zero, that is as (1 - rho)^(-(n - 1) / 2) for group one
-# and rho^(-(n - 1) / 2) for group two. The posterior is proper when the prior
-# of rho makes this integrable. A single observation is always proper.
+# The SD of a group of n equal observations can approach zero while that of the
+# other group cannot. The share e of the other group in the precision and the
+# reference variance then approach zero together. Integrated over the mean, the
+# likelihood is e^(-(n - m) / 2), where the prior mass of the mean within a
+# distance d of the observations is d^m. It is d, unless their value is an end
+# of 'prior_mu' with an unbounded density. The prior mass of the variances is
+# e^(r + s), with r from 'prior_rho' and s from 'prior_sigma2', which is zero
+# for the inverse variance.
 .check_equal_groups <- function(obs, plan) {
-  for (g in which(obs$ss <= 0 & obs$N > 1)) {
+  end_order <- function(law, side) BayesTools::bt_law_end_asymp(law, side)$order
+  for (g in which(obs$ss <= 0)) {
     for (model in plan) {
       law <- model$laws$rho
       if (law$distribution == "point") next
       side <- c("upper", "lower")[g]
       if (law[[side]] != c(1, 0)[g]) next
-      order <- BayesTools::bt_law_end_asymp(law, side)$order
-      if (order > (obs$N[g] - 1) / 2) next
+      variance <- model$laws$sigma2
+      order <- end_order(law, side) + if (inherits(variance, "RoBTT_reference")) 0 else
+        if (variance$lower > 0) Inf else end_order(variance, "lower")
+      location <- model$laws$mu
+      at_end <- c("lower", "upper")[c(location$lower, location$upper) == obs$average[g]]
+      mean_order <- min(1, vapply(at_end, end_order, 0, law = location))
+      if (order > (obs$N[g] - mean_order) / 2) next
       .tt_error(paste(
-        sprintf("The %d retained observations in group %d are equal, so that the posterior of its SD is improper.", obs$N[g], g),
-        "Set 'prior_rho = NULL' to fit models with equal variances only."
+        if (obs$N[g] == 1) sprintf("The posterior is improper, because group %d has a single observation at an end of 'prior_mu' with an unbounded density.", g) else
+          sprintf("The posterior is improper, because the %d retained observations in group %d are equal and the priors allow an SD near zero.", obs$N[g], g),
+        "Set 'prior_rho = NULL' to fit models with equal variances only, or use a 'prior_sigma2' with a positive lower limit."
       ))
     }
   }
@@ -202,8 +213,10 @@ is.RoBTT <- function(x) {
     joined <- length(other) == 1L && other %in% u[count == max_tie]
     if (3 * max_tie > 2 * obs$N[g] - joined) {
       .tt_error(paste(
-        sprintf("More than two-thirds of the retained observations in group %d share the same value (%d of %d),",
-                g, max_tie, obs$N[g]),
+        if (joined) sprintf("Too many of the retained observations in group %d (%d of %d) equal the single observation in group %d,",
+                            g, max_tie, obs$N[g], 3L - g) else
+          sprintf("More than two-thirds of the retained observations in group %d share the same value (%d of %d),",
+                  g, max_tie, obs$N[g]),
         "so that the posterior of the Student models can be improper. Set 'prior_nu = NULL' to fit Normal models only."
       ))
     }
