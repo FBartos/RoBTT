@@ -170,7 +170,7 @@ print.RoBTT <- function(x, ...) {
 #' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
-#' Whether the reported model count should omit zero-weight models:
+#' The convention for counting models with zero prior weight is
 #' Not stated.
 #'
 #' @section Derivation:

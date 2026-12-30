@@ -41,6 +41,7 @@ functions {
   //' @param kind Law index in `.laws`.
   //' @param p Ordered hyperparameters.
   //' @return Base log density or log reference weight.
+  //' @noRd
   real kernel(real x, int kind, vector p) {
     if (kind == 1) return normal_lpdf(x | p[1], p[2]);
     if (kind == 2) return lognormal_lpdf(x | p[1], p[2]);
@@ -104,6 +105,7 @@ functions {
   //' @param s Sampling scale.
   //' @param theta Physical coordinates, with excess df only for Student models.
   //' @return Log probability of retention.
+  //' @noRd
   real interval_log_mass(vector bounds, array[] int finite, real mu, real s, vector theta) {
     int student = num_elements(theta) == 5;
     int reflect = finite[2] == 0 || (finite[1] == 1 && bounds[1] >= mu);
@@ -218,7 +220,7 @@ transformed parameters {
 //'    the adjusted log priors from `kernel()`.
 //' 2. Split precision \eqn{2/v} in fractions \eqn{\rho,1-\rho}.
 //'    Taking reciprocal square roots gives `group_sd` and hence `pooled`
-//'    by the definition of \eqn{S}. Solve the midpoint and effect equations:
+//'    by the definition of \eqn{S}. Solving for the two means gives
 //'    \deqn{\sigma_1^2=\frac{v}{2\rho},\quad \sigma_2^2=\frac{v}{2(1-\rho)},\quad m_{1,2}=\mu\mp\delta S/2.}
 //'    These `group_mean` and SD values are derived quantities with no
 //'    additional prior or Jacobian.
@@ -249,6 +251,7 @@ transformed parameters {
 //' @param z Unconstrained coordinates of free laws.
 //' @return Joint log density accumulated in `target`.
 //' @name model
+//' @noRd
 model {
   for (j in 1:P) {
     if (limited[j,1] && limited[j,2]) {
