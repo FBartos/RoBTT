@@ -61,10 +61,23 @@ test_that("compiled Normal and Student targets include interval, prior and chart
       expect_equal(score(z),.reference_target(data,m,z),tolerance=1e-7)
     }
     batch <- attr(score, "bt_batch", exact=TRUE)
+    if (is.null(batch)) {
+      expect_false(is.function(tryCatch(fit@.MISC$stan_fit_instance$log_prob, error=function(e) NULL)))
+      next
+    }
     rows <- do.call(rbind, points)
     colnames(rows) <- sprintf("z[%d]", seq_len(data$P))
     expect_identical(batch(rows), vapply(points, score, 0))
     expect_identical(batch(rows[2, , drop=FALSE]), score(points[[2]]))
+
+    # Hide the instance during lookup only. The public method still needs
+    # the live fit when evaluating a draw.
+    copy <- fit
+    copy@.MISC <- new.env(parent=emptyenv())
+    fallback <- .stan_target(copy)
+    expect_null(attr(fallback, "bt_batch", exact=TRUE))
+    copy@.MISC$stan_fit_instance <- fit@.MISC$stan_fit_instance
+    expect_identical(fallback(points[[1]]), score(points[[1]]))
   }
 })
 
