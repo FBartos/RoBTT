@@ -24,6 +24,16 @@
   value
 }
 
+#' @rdname tt_samples
+#' @method predict RoBTT
+#' @order 3
+#' @param type `"response"` generates one new observation per group and row
+#'   from the fitted Normal or Student distribution, conditional on retention
+#'   within each group's truncation window. `"parameters"` returns the joint
+#'   draws of both group means, both group SDs and `nu` used for prediction.
+#' @return `predict()` returns a numeric matrix with columns `x1` and `x2`
+#'   and row information in the `source` attribute, or a resampled `bt_samples`
+#'   object for `type = "parameters"`.
 predict.RoBTT <- function(object, ..., n=1000L, seed=NULL, event=NULL, type="response") {
   .require_fit(object)
   .no_dots(...)
