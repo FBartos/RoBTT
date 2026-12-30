@@ -1,5 +1,6 @@
 # Fit control and execution. Sampler and bridge seeds are separate even
 # for one model, and are attached to model IDs before parallel dispatch.
+.options <- new.env(parent=emptyenv())
 #' Robust Bayesian t-tests
 #'
 #' RoBTT averages independent two-group comparisons over hypotheses about
@@ -9,7 +10,7 @@
 #'
 #' @name RoBTT-package
 #' @aliases NULL RoBTT-package RoBTT_package RoBTT.package
-#' @docType package
+#' @rawRd \docType{package}
 #' @keywords package
 #' @author František Bartoš \email{f.bartos96@@gmail.com}
 #' @section User guide:
@@ -19,7 +20,6 @@
 #' `vignette("Truncated_t_test", package = "RoBTT")`.
 #' Report issues at <https://github.com/FBartos/RoBTT/issues>.
 #' @references \insertAllCited{}
-.options <- new.env(parent=emptyenv())
 .options$max_cores <- 2L
 
 #' Options for RoBTT
@@ -461,6 +461,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
 #' Change model weights, check convergence again, retry models with warnings
 #' or refit the ensemble.
 #'
+#' @method update RoBTT
 #' @param object A current [RoBTT()] fit.
 #' @param refit_failed Retry models with warnings under the requested
 #'   convergence checks. This applies when no model weights or settings

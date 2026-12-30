@@ -233,6 +233,7 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #' Display the model-averaged posterior or condition on an alternative.
 #' The default plot shows the standardized mean difference `delta`.
 #'
+#' @method plot RoBTT
 #' @param x A current [RoBTT()] fit.
 #' @param parameter One quantity from [tt_samples()], for example `"delta"`
 #'   for effect size, `"rho"` for precision allocation or `"nu"` for

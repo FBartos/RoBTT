@@ -190,6 +190,12 @@ prior_none <- function(prior_weights = 1) {
             class="RoBTT_reference")
 }
 
+.laws <- c("normal", "lognormal", "cauchy", "t", "gamma", "invgamma",
+           "uniform", "beta", "exponential", "flat", "inverse_variance")
+.components <- c(delta="Effect", rho="Heterogeneity", nu="Outliers")
+.groups <- c("mu[1]", "mu[2]", "sigma[1]", "sigma[2]")
+.quantities <- c(names(.components), "mu", "sigma2", "pooled_sigma", .groups)
+
 #' Create a prior distribution
 #'
 #' [BayesTools::prior()] is re-exported for specifying priors in [RoBTT()].
@@ -234,12 +240,6 @@ prior_none <- function(prior_weights = 1) {
 #' p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
 #'             truncation = list(lower = 0, upper = Inf))
 #' plot(p1)
-.laws <- c("normal", "lognormal", "cauchy", "t", "gamma", "invgamma",
-           "uniform", "beta", "exponential", "flat", "inverse_variance")
-.components <- c(delta="Effect", rho="Heterogeneity", nu="Outliers")
-.groups <- c("mu[1]", "mu[2]", "sigma[1]", "sigma[2]")
-.quantities <- c(names(.components), "mu", "sigma2", "pooled_sigma", .groups)
-
 .check_law <- function(x, id) {
   if (inherits(x, "RoBTT_absent")) {
     if (id=="nu") return(x)

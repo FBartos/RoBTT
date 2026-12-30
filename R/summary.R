@@ -61,6 +61,7 @@ coef.RoBTT <- function(object, ...) {
 #' Display the fitting call and model-averaged posterior means of
 #' `delta` and `rho`.
 #'
+#' @method print RoBTT
 #' @param x A current [RoBTT()] fit.
 #' @param ... Further arguments passed to `print()` for the coefficients.
 #' @return `x`, invisibly.
@@ -304,6 +305,7 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' Summarize evidence and posterior estimates across the ensemble or
 #' inspect individual models and their sampling diagnostics.
 #'
+#' @method summary RoBTT
 #' @order 1
 #' @param object A current [RoBTT()] fit.
 #' @param type Summary to produce. Unique prefixes are accepted.
@@ -325,7 +327,7 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #'   conditional on its own alternative, even if the alternative fixes it.
 #' @param group_estimates Include both group means and SDs in `"ensemble"`
 #'   or `"individual"` summaries.
-#' @param probs Distinct quantile probabilities in [0, 1]. Set to `NULL` to
+#' @param probs Distinct quantile probabilities from 0 to 1. Set to `NULL` to
 #'   report only the mean, SD and median in estimate tables.
 #' @param logBF Report natural logarithms of Bayes factors.
 #' @param BF01 Reverse the comparison to favor the null or the remaining
@@ -466,6 +468,7 @@ as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) 
 #' Print the fitting call when available and the summary tables.
 #' Missing values print as dashes.
 #'
+#' @method print summary.RoBTT
 #' @param x A result of [summary.RoBTT()] or [check_setup()].
 #' @param digits Nonnegative integer passed to the table printer or
 #'   `NULL` to use its defaults.
@@ -561,7 +564,7 @@ check_RoBTT <- function(fit) {
 #' @method interpret RoBTT
 #' @param object A current [RoBTT()] fit.
 #' @param ... No extra arguments are accepted.
-#' @details The text reports finite posterior means and central 95\% credible
+#' @details The text reports finite posterior means and central 95% credible
 #' intervals. When the model-averaged mean of `nu` is infinite, the text
 #' uses the conditional estimate if its mean is finite.
 #' @return One character string. If the ensemble has no tested alternatives,
