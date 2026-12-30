@@ -29,11 +29,18 @@
 #' @order 3
 #' @param type `"response"` generates one new observation per group and row
 #'   from the fitted Normal or Student distribution, conditional on retention
-#'   within each group's truncation window. `"parameters"` returns the joint
-#'   draws of both group means, both group SDs and `nu` used for prediction.
-#' @return `predict()` returns a numeric matrix with columns `x1` and `x2`
-#'   and row information in the `source` attribute, or a resampled `bt_samples`
-#'   object for `type = "parameters"`.
+#'   within each group's truncation window. The two observations are
+#'   independent given the shared posterior row. `"parameters"` returns the
+#'   joint draws of both population means and SDs before truncation and
+#'   the degrees of freedom used for prediction.
+#' @return For `type = "response"`, `predict()` returns an `n`-row numeric
+#'   matrix in observation units with columns `x1` and `x2`. Its `source`
+#'   attribute is the row information from [BayesTools::bt_sample_info()].
+#'   For `type = "parameters"` it returns a resampled `bt_samples` object
+#'   with columns `mu[1]`, `mu[2]`, `sigma[1]`, `sigma[2]` and `nu`, in that
+#'   order. Use the same `n`, `event` and non-`NULL` seed to recover the
+#'   rows behind a response prediction. An unresolved window or a simulated
+#'   value outside the window raises `RoBTT_numerical_error`.
 predict.RoBTT <- function(object, ..., n=1000L, seed=NULL, event=NULL, type="response") {
   .require_fit(object)
   .no_dots(...)
