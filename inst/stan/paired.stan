@@ -1,6 +1,47 @@
 functions {
   // The R compiler supplies the normalized log density at a reference
   // point. Recenter the kernel there, including for truncated priors.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+  // same quantities.
+  //' Scalar prior log densities before truncation
+  //'
+  //' The transformed data and model blocks use the same `kernel()`.
+  //'
+  //' @section Model and estimand of a scalar prior:
+  //' Each free coordinate has a law from `.plan()`. For a proper base
+  //' density \eqn{f} restricted to \eqn{(a,b)}, the target there is
+  //' \deqn{\log \pi(x)=\log f(x)-\log \int_a^b f(t)\,dt.}
+  //' The common reference measures are \eqn{d\mu} and \eqn{dv/v}.
+  //'
+  //' @section Derivation:
+  //' 1. `kind` 1 to 4 use Normal, lognormal (log units), Cauchy and
+  //'    Student densities with location and scale in `p` and Student df
+  //'    in slot 3. Kinds 5 to 9 use gamma (shape, rate), inverse gamma
+  //'    (shape, scale), uniform (limits), beta (shapes) and exponential
+  //'    (rate). Each log density includes its base normalizer.
+  //' 2. At the prior median \eqn{r} from `BayesTools::bt_quantile()`,
+  //'    `.stan_data()` supplies `BayesTools::bt_log_density()` of the
+  //'    restricted law. The missing constant is independent of \eqn{x}.
+  //'    \deqn{\mathrm{adjustment}=\log\pi(r)-\log f(r),\qquad \log\pi(x)=\mathrm{adjustment}+\mathrm{kernel}(x).}
+  //' 3. For kinds 10 and 11 the log kernels are zero and \eqn{-\log v}.
+  //'    The references 0 and 1 give zero adjustment. For a beta density,
+  //'    \eqn{f_{a,b}(\rho)=f_{b,a}(1-\rho)} by symmetry of the beta
+  //'    constant. Reflection retains the original adjustment.
+  //'
+  //' @section What must not change:
+  //' Use the same reference constants across models. A point has mass
+  //' one and contributes no continuous density.
+  //'
+  //' @section Decisions:
+  //' None recorded
+  //' @section Checks:
+  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths-s2.R`
+  //' @param x Physical value.
+  //' @param kind Law index in `.laws`.
+  //' @param p Ordered hyperparameters.
+  //' @return Base log density or log reference weight.
+  //' @noRd
   real kernel(real x, int kind, vector p) {
     if (kind == 1) return normal_lpdf(x | p[1], p[2]);
     if (kind == 2) return lognormal_lpdf(x | p[1], p[2]);
@@ -20,6 +61,7 @@ functions {
   // Student CDF derivatives in Stan 2.32 are undefined exactly at
   // zero. The first omitted term here is cubic in x. For nu > 2 and
   // |x| < 1e-6 the absolute CDF error is below 1e-18.
+  // Student CDF approximation derived in interval_log_mass().
   real student_log_probability(real x, real nu) {
     if (abs(x) < 1e-6) return log(0.5 + x * exp(student_t_lpdf(0 | nu, 0, 1)));
     return student_t_lcdf(x | nu, 0, 1);
@@ -27,6 +69,43 @@ functions {
 
   // Subtract lower-tail probabilities in the nearer tail. Reflection
   // also handles an interval truncated on just one side.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+  // same quantities.
+  //' Retention probability for one group
+  //'
+  //' The likelihood uses this normalizer once per retained observation.
+  //'
+  //' @section Model and estimand of window mass:
+  //' For \eqn{Y=\mu+sZ} with standard Normal or standard Student
+  //' \eqn{Z} of CDF \eqn{F}, compute \eqn{\log P(L\le Y\le U)}.
+  //'
+  //' @section Derivation:
+  //' 1. Set \eqn{a=(L-\mu)/s,\ b=(U-\mu)/s}. Symmetry gives
+  //'    \deqn{P(L\le Y\le U)=F(b)-F(a)=F(-a)-F(-b).}
+  //'    `low, high` are \eqn{(-b,-a)} for an infinite upper bound
+  //'    or a window to the right of the mean, otherwise \eqn{(a,b)}.
+  //' 2. For one finite end the lower probability is zero. Otherwise
+  //'    `log_diff_exp(hi, lo)` subtracts the probabilities on the log scale.
+  //' 3. For Student \eqn{\nu=2+\mathrm{theta}_5}, the density is even,
+  //'    so \eqn{f'(0)=0}. Near zero `student_log_probability()` uses
+  //'    \eqn{F(x)=1/2+xf(0)+O(x^3)} before taking logs.
+  //'
+  //' @section What must not change:
+  //' Use the likelihood scale, including the Student variance correction.
+  //' An unbounded window has log mass zero and bypasses this function.
+  //'
+  //' @section Decisions:
+  //' None recorded
+  //' @section Checks:
+  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths-s2.R`
+  //' @param bounds Window endpoints.
+  //' @param finite Flags for actual endpoints.
+  //' @param mu Group location.
+  //' @param s Sampling scale.
+  //' @param theta Physical coordinates, with excess df only for Student models.
+  //' @return Log probability of retention.
+  //' @noRd
   real interval_log_mass(vector bounds, array[] int finite, real mu, real s, vector theta) {
     int student = num_elements(theta) == 5;
     int reflect = finite[2] == 0 || (finite[1] == 1 && bounds[1] >= mu);
@@ -105,6 +184,74 @@ transformed parameters {
   group_mean[1] = theta[1] - 0.5 * theta[3] * pooled;
   group_mean[2] = theta[1] + 0.5 * theta[3] * pooled;
 }
+// MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+// BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+// same quantities.
+//' Joint density of an independent two-group comparison
+//'
+//' The sampler and `.stan_target()` use the same density for each
+//' component of `RoBTT()`. Parameter definitions follow the RoBTT help.
+//'
+//' @section Model and estimand of the joint target:
+//' Before exclusion the groups have means \eqn{m_g}, SDs \eqn{\sigma_g}
+//' and independent observations \eqn{Y_{gi}=m_g+s_g Z_{gi}}.
+//' The standardized errors have a common standard Normal or Student
+//' law with density \eqn{f} and CDF \eqn{F}. Condition on the resolved
+//' windows \eqn{[L_g,U_g]} and retained sizes \eqn{n_g}.
+//' The midpoint is \eqn{\mu=(m_1+m_2)/2}, the reference variance is
+//' \eqn{v=2/(\sigma_1^{-2}+\sigma_2^{-2})}, and \eqn{\rho} is group
+//' one's fraction of total precision. The standardized effect is
+//' \deqn{\delta=(m_2-m_1)/S,\qquad S^2=\frac{n_1\sigma_1^2+n_2\sigma_2^2}{n_1+n_2}.}
+//' For Student errors the excess is \eqn{h=\nu-2>0}.
+//' The target with respect to the free coordinates `z` is
+//' \deqn{\log\left[L(y\mid\theta)\prod_{j=1}^P \pi_j(T_j(z_j))\,|T'_j(z_j)|\right],}
+//' where \eqn{L} is the retained data density, \eqn{\pi_j} are the
+//' independent priors from `.plan()`, and \eqn{T_j} maps to the
+//' physical coordinate selected by `index`.
+//'
+//' @section Derivation:
+//' 1. Start `theta` at `reference` for fixed values. Its entries are
+//'    \eqn{(\mu,v,\delta,\rho)} and, only for `K` equal to five, \eqn{h}.
+//'    With \eqn{q(z)=1/(1+e^{-z})}, finite limits give
+//'    \deqn{T(z)=a+(b-a)q(z),\qquad |T'(z)|=(b-a)q(z)q(-z).}
+//'    Thus `rho_complement` is \eqn{1-b+(b-a)q(-z)} for free rho.
+//'    For \eqn{a+e^z} or \eqn{b-e^z} the log absolute derivative is
+//'    \eqn{z}. The identity contributes zero. Add these terms to
+//'    the adjusted log priors from `kernel()`.
+//' 2. Split precision \eqn{2/v} in fractions \eqn{\rho,1-\rho}.
+//'    Taking reciprocal square roots gives `group_sd` and hence `pooled`
+//'    by the definition of \eqn{S}. Solving for the two means gives
+//'    \deqn{\sigma_1^2=\frac{v}{2\rho},\quad \sigma_2^2=\frac{v}{2(1-\rho)},\quad m_{1,2}=\mu\mp\delta S/2.}
+//'    These `group_mean` and SD values are derived quantities with no
+//'    additional prior or Jacobian.
+//' 3. Normal errors have unit variance so \eqn{s_g=\sigma_g}. For Student
+//'    errors \eqn{\mathrm{Var}(Z)=\nu/h}, hence `s` is
+//'    \eqn{\sigma_g\sqrt{h/\nu}}. For \eqn{r=(y-m_g)/s_g} the
+//'    Student log density of one observation before truncation is
+//'    \deqn{\log\frac{\Gamma((\nu+1)/2)}{\Gamma(\nu/2)\sqrt{\nu\pi}\,s_g}-\frac{\nu+1}{2}\log(1+r^2/\nu).}
+//'    `student_t_lpdf` sums this over the group's segment of `y`.
+//' 4. For Normal data the centered residuals sum to zero. With `average`
+//'    equal to \eqn{\bar y_g} and `ss` equal to \eqn{Q_g=\sum_i(y_{gi}-\bar y_g)^2},
+//'    expanding the squares gives the untruncated group log density
+//'    \deqn{-n_g[\log(2\pi)/2+\log s_g]-[Q_g+n_g(\bar y_g-m_g)^2]/(2s_g^2).}
+//' 5. Divide each density by `interval_log_mass()` on the probability
+//'    scale. The log correction in each group is
+//'    \deqn{-n_g\log[F((U_g-m_g)/s_g)-F((L_g-m_g)/s_g)].}
+//'
+//' @section What must not change:
+//' Use retained `N` as weights on variances. Add two to fixed and free
+//' excess df alike. Keep all density constants for marginal likelihoods.
+//' Apply the support Jacobian once. Removed counts contribute no factor.
+//'
+//' @section Decisions:
+//' None recorded
+//' @section Checks:
+//' `maths/checks/paired.wl`, `tests/testthat/test-target.R` and
+//' `tests/testthat/test-maths-s2.R`
+//' @param z Unconstrained coordinates of free laws.
+//' @return Joint log density accumulated in `target`.
+//' @name model
+//' @noRd
 model {
   for (j in 1:P) {
     if (limited[j,1] && limited[j,2]) {

@@ -1,14 +1,58 @@
 # Model averaging uses one population. All coordinates of a resampled
 # occurrence come from the same model, chain and iteration.
+# Return the population used by `tt_samples()`.
 .population <- function(object) {
   .require_fit(object)
   object$population
 }
 
+# Validate the event names defined at `tt_samples()`.
 .conditions <- function(event) {
   if (is.null(event)) return(NULL)
   .choice(event, c(names(.components),"student","normal"), "event")
 }
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Project a joint posterior population
+#'
+#' `summary.RoBTT()`, `coef.RoBTT()`, `predict.RoBTT()` and posterior
+#' panels use the population constructed by `.assemble()`.
+#'
+#' @section Model and estimand of posterior rows:
+#' For component posterior probabilities \eqn{p_m}, draw counts
+#' \eqn{D_m} and joint values \eqn{X_{mi}}, the empirical law on
+#' an event \eqn{E} of positive mass assigns row \eqn{(m,i)} weight
+#' \deqn{a_{mi}=\frac{\mathbf{1}_{m\in E}p_m}{D_m\sum_{k\in E}p_k}.}
+#' The event includes all models by default. A parameter name selects
+#' its declared alternative. A family name selects that likelihood.
+#'
+#' @section Derivation:
+#' 1. Divide the model probability equally among its rows. Restrict
+#'    to the event and divide by its total mass as above.
+#' 2. `BayesTools::bt_samples()` receives the saved `population`,
+#'    `quantities`, validated `event`, `n` and `seed`. A NULL count
+#'    keeps the weighted population. A count requests a resample
+#'    with the same allocation for every column.
+#'
+#' @section What must not change:
+#' Condition before resampling. Every occurrence includes the same
+#' source model, chain and iteration for both groups. Normal rows
+#' report \eqn{\nu=\infty}.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-review.R`
+#' @param object Current fit.
+#' @param quantities Coordinates to retain, by default all reported coordinates.
+#' @param event Optional alternative or family.
+#' @param n,seed Optional resample size and seed.
+#' @return A joint posterior projection.
+#' @name tt_samples
+#' @noRd
+NULL
 
 #' Joint posterior draws and predictions
 #'
@@ -67,6 +111,30 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
                          event=.conditions(event), n=n, seed=seed)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Posterior means of effect and precision share
+#'
+#' Report two coefficients for `print.RoBTT()`.
+#'
+#' @section Model and estimand of the coefficients:
+#' For the full two-group ensemble take \eqn{X=(\delta,\rho)}.
+#' Summing \eqn{\sum_{mi}a_{mi}X_{mi}} with the weights of `tt_samples()`
+#' gives the mean columns from `BayesTools::bt_summary()` on these
+#' two coordinates with no requested quantiles.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R`
+#' @param object Current fit.
+#' @param ... Unused.
+#' @return Named posterior means.
+#' @name coef.RoBTT
+#' @noRd
+NULL
+
 #' @rdname tt_samples
 #' @method coef RoBTT
 #' @order 2
@@ -95,12 +163,51 @@ print.RoBTT <- function(x, ...) {
   invisible(x)
 }
 
+# Log sum of exponentials used by `.bayes_factor()`.
 .logsum <- function(x) {
   if (!length(x) || !any(is.finite(x))) return(-Inf)
   peak <- max(x)
   peak + log(sum(exp(x-peak)))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Evidence for a set of models against its complement
+#'
+#' `.inclusion_table()` compares declared roles. `.model_table()`
+#' compares a single model with all the others.
+#'
+#' @section Model and estimand of the Bayes factor:
+#' For model prior probabilities \eqn{w_m} and evidences \eqn{Z_m}
+#' from `.assemble()`, let \eqn{A} be the models selected by `active`.
+#' The Bayes factor is the ratio of posterior to prior odds
+#' \deqn{B_{10}=\frac{P(A\mid y)/P(A^c\mid y)}{P(A)/P(A^c)}.}
+#'
+#' @section Derivation:
+#' 1. Substitute \eqn{P(m\mid y)\propto w_m Z_m}. The common
+#'    denominator cancels, leaving a ratio of conditional evidences
+#'    \deqn{B_{10}=\frac{Z(A)}{Z(A^c)},\qquad Z(S)=\frac{\sum_{m\in S} w_m Z_m}{\sum_{m\in S}w_m}.}
+#' 2. For `mass` equal to \eqn{\log w_m}, `marginal` subtracts the
+#'    log sum of prior masses from that for `mass + logml`.
+#'    `.logsum()` uses \eqn{b+\log\sum_i\exp(x_i-b)} with `peak`
+#'    \eqn{b=\max_i x_i}, returning minus infinity for zero total.
+#' 3. `contrast` is the difference of these log evidences.
+#'    Negate for `BF01` and exponentiate unless `logBF` is requested.
+#'
+#' @section What must not change:
+#' Preserve relative prior weights within each side. Return NA if
+#' either side has zero prior probability.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-maths-s2.R` and `tests/testthat/test-ensemble.R`
+#' @param active Logical membership in the numerator hypothesis.
+#' @param weights,logml Prior probabilities and log evidences.
+#' @param logBF,BF01 Log scale and reverse direction flags.
+#' @return One Bayes factor on the requested scale.
+#' @noRd
 .bayes_factor <- function(active, weights, logml, logBF, BF01) {
   mass <- log(weights)
   if (!any(active & weights>0) || !any(!active & weights>0)) return(NA_real_)
@@ -114,6 +221,44 @@ print.RoBTT <- function(x, ...) {
   paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Inclusion probabilities and counts
+#'
+#' `check_setup()` reports prior probabilities. `summary.RoBTT()`
+#' adds posterior probabilities and Bayes factors.
+#'
+#' @section Model and estimand of hypothesis inclusion:
+#' For each tested parameter let \eqn{A} contain the models declaring
+#' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
+#' the inclusion probabilities are
+#' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
+#' The convention for counting models with zero prior weight is
+#' Not stated.
+#'
+#' @section Derivation:
+#' 1. Form `active` from the role flags in `plan`. `n_models` sums
+#'    the flags, including any with zero weight. `only_present` keeps
+#'    axes with at least one positive prior weight in the alternative.
+#' 2. Sum `weights` and, if fitted, `posterior` over that mask. Use
+#'    `.bayes_factor()` on the same partition. `.model_table()` uses
+#'    singleton masks and the individual probabilities instead.
+#'
+#' @section What must not change:
+#' Membership is by declaration even for a point alternative or a
+#' continuous null. Filtering displayed axes leaves the weights intact.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-compatibility.R`
+#' @param plan,weights Ordered models and prior probabilities.
+#' @param posterior,logml Optional posterior probabilities and log evidences.
+#' @param logBF,BF01 Bayes factor scale and direction flags.
+#' @param only_present Restrict rows to alternatives with positive prior mass.
+#' @return One row per selected hypothesis.
+#' @noRd
 .inclusion_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE,
                              only_present=FALSE) {
   ids <- names(.components)
@@ -151,6 +296,7 @@ print.RoBTT <- function(x, ...) {
   BayesTools::bt_law_info(x)[[if (short) "family_label" else "label"]]
 }
 
+# Singleton comparisons use `.bayes_factor()` as described at `.inclusion_table()`.
 .model_table <- function(plan, weights, posterior=NULL, logml=NULL, logBF=FALSE, BF01=FALSE,
                          short=FALSE, remove_zero=FALSE) {
   result <- data.frame(component="model", parameter=names(plan),
@@ -169,6 +315,7 @@ print.RoBTT <- function(x, ...) {
   result
 }
 
+# Prior projections of `.plan()` use `.inclusion_table()` and `.model_table()`.
 #' Inspect the models implied by the priors
 #'
 #' Check the hypotheses and prior model probabilities before fitting
@@ -222,6 +369,41 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   vapply(probs, format, "", trim=TRUE, digits=15L, scientific=0L, decimal.mark=".")
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Weighted posterior moments and quantiles
+#'
+#' `summary.RoBTT()` uses the same estimators for all population selections.
+#'
+#' @section Model and estimand of posterior estimates:
+#' For any reported coordinate with values \eqn{x_i} and normalized
+#' row masses \eqn{a_i} from `tt_samples()`, the empirical posterior gives
+#' \deqn{\bar x=\sum_i a_i x_i,\quad s=\sqrt{\sum_i a_i(x_i-\bar x)^2},\quad F(t)=\sum_{i:x_i\le t}a_i.}
+#' For \eqn{0<p\le1} report \eqn{Q(p)=\inf\{t:F(t)\ge p\}},
+#' with \eqn{Q(0)} the smallest supported value. Positive Normal
+#' mass gives an infinite mean of \eqn{\nu} and an undefined SD.
+#'
+#' @section Derivation:
+#' 1. Prepend the median probability to `probs` and remove duplicates.
+#'    Pass `samples` and `requested` to `BayesTools::bt_summary()`
+#'    for population moments and inverse empirical CDF values.
+#' 2. Take the first quantile as `Median`. Match each requested
+#'    probability numerically to restore its original position.
+#'
+#' @section What must not change:
+#' Use the complete weighted sample, including atoms. Quantiles of a
+#' mixture generally differ from averages of component quantiles.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-review.R` and `tests/testthat/test-ensemble.R`
+#' @param samples Weighted posterior projection.
+#' @param probs Quantile probabilities.
+#' @param component Row label.
+#' @return Means, SDs, medians and requested quantiles.
+#' @noRd
 .estimates <- function(samples, probs, component) {
   requested <- unique(c(.5,probs))
   table <- BayesTools::bt_summary(samples, requested)
@@ -330,6 +512,52 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   class(res) <- c("summary.RoBTT", class(res))
   res
 }
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Select populations for posterior inference
+#'
+#' Supply model, hypothesis, parameter or diagnostic tables.
+#'
+#' @section Model and estimand of conditional summaries:
+#' For the joint two-group ensemble write \eqn{F_m} for the posterior
+#' CDF of a quantity in model \eqn{m}. On the selected models \eqn{E}
+#' the posterior CDF is
+#' \deqn{F_E(t)=\frac{\sum_{m\in E}p_m F_m(t)}{\sum_{m\in E}p_m}.}
+#' The ensemble uses all models, including nulls. A conditional row
+#' uses the alternative of that parameter. Individual summaries
+#' describe a component fit in isolation, even if later given zero weight.
+#'
+#' @section Derivation:
+#' 1. `.inclusion_table()` identifies the present alternatives. For
+#'    these coordinates and optional group means and SDs, pass the
+#'    full population to `BayesTools::bt_samples()`.
+#' 2. For a conditional row pass `id` as both quantity and event.
+#'    For an individual model pass its own `source` and requested
+#'    coordinates. Send each projection and `probs` to `.estimates()`.
+#' 3. Model comparisons use `.bayes_factor()`. Diagnostic tables
+#'    reproduce stored parameter and bridge diagnostics.
+#'
+#' @section What must not change:
+#' Group estimates use the untruncated means and SDs inferred from
+#' the retained data. Conditional estimates leave group rows unchanged.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-compatibility.R`
+#' @param object Current fit.
+#' @param type Table selection.
+#' @param conditional,group_estimates Include alternative or group summaries.
+#' @param probs Quantile probabilities.
+#' @param logBF,BF01 Bayes factor scale and direction flags.
+#' @param short_name,remove_spike_0 Label options.
+#' @param ... Unused.
+#' @return A set of summary tables.
+#' @name summary.RoBTT
+#' @noRd
+NULL
 
 #' Summarize a fitted RoBTT ensemble
 #'
@@ -630,6 +858,7 @@ check_RoBTT <- function(fit) {
   sprintf("%s, %s = %s", phrase, symbol, value)
 }
 
+# Report `.bayes_factor()` and `.estimates()` from `summary.RoBTT()`, using the conditional nu row if its ensemble mean is infinite.
 #' Interpret the results of a RoBTT ensemble
 #'
 #' Describe the evidence and estimates for the alternatives with positive
