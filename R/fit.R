@@ -164,21 +164,47 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
-# With positive within-group variation (enforced by .observations()),
-# requiring at most two-thirds identical observations per group bounds
+# The likelihood of n equal observations grows as 1 / SD^(n - 1) when their
+# group SD approaches zero, that is as (1 - rho)^(-(n - 1) / 2) for group one
+# and rho^(-(n - 1) / 2) for group two. The posterior is proper when the prior
+# of rho makes this integrable. A single observation is always proper.
+.check_equal_groups <- function(obs, plan) {
+  for (g in which(obs$ss <= 0 & obs$N > 1)) {
+    for (model in plan) {
+      law <- model$laws$rho
+      if (law$distribution == "point") next
+      side <- c("upper", "lower")[g]
+      if (law[[side]] != c(1, 0)[g]) next
+      order <- BayesTools::bt_law_end_asymp(law, side)$order
+      if (order > (obs$N[g] - 1) / 2) next
+      .tt_error(paste(
+        sprintf("The %d retained observations in group %d are equal, so that the posterior of its SD is improper.", obs$N[g], g),
+        "Set 'prior_rho = NULL' to fit models with equal variances only."
+      ))
+    }
+  }
+  invisible(NULL)
+}
+
+# Requiring at most two-thirds identical observations per group bounds
 # the Student likelihood uniformly across both truncated and untruncated
-# models and guarantees a proper posterior for all admitted priors.
+# models and guarantees a proper posterior for all admitted priors. A single
+# observation equal to them adds one to their number.
 .check_student_ties <- function(obs, plan) {
   if (!any(vapply(plan, function(m) m$family == "student", TRUE))) return(invisible(NULL))
   for (g in seq_len(2L)) {
     y <- obs$groups[[g]]
+    if (length(y) == 1L) next
     u <- unique(y)
-    max_tie <- max(tabulate(match(y, u)))
-    if (3 * max_tie > 2 * obs$N[g]) {
+    count <- tabulate(match(y, u))
+    max_tie <- max(count)
+    other <- obs$groups[[3L - g]]
+    joined <- length(other) == 1L && other %in% u[count == max_tie]
+    if (3 * max_tie > 2 * obs$N[g] - joined) {
       .tt_error(paste(
         sprintf("More than two-thirds of the retained observations in group %d share the same value (%d of %d),",
                 g, max_tie, obs$N[g]),
-        "which can induce an improper Student posterior. Set 'prior_nu = NULL' to fit Normal models only."
+        "so that the posterior of the Student models can be improper. Set 'prior_nu = NULL' to fit Normal models only."
       ))
     }
   }
@@ -206,6 +232,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
   if (is.null(obs$groups) && any(vapply(plan,function(m) m$family=="student",TRUE))) {
     .tt_error("Student models require raw observations. For summary data set 'prior_nu = NULL'.")
   }
+  .check_equal_groups(obs, plan)
   .check_student_ties(obs, plan)
   settings <- .settings(chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent)
   results <- .fit_models(plan,obs,settings,is_JASP=dots$is_JASP)

@@ -8,6 +8,16 @@
   warning(warningCondition(message, class = c(class, "RoBTT_warning"), call = NULL, ...))
 }
 
+# A warning about the specification is printed before the models are fitted.
+.tt_warn_now <- function(message, class) {
+  condition <- warningCondition(message, class = c(class, "RoBTT_warning"), call = NULL)
+  withRestarts({
+    signalCondition(condition)
+    warning(message, call. = FALSE, immediate. = TRUE)
+  }, muffleWarning = function() NULL)
+  invisible(NULL)
+}
+
 .flag <- function(value, label) {
   if (!isTRUE(value) && !isFALSE(value)) .tt_error(sprintf("Supply TRUE or FALSE for '%s'.", label))
   value
@@ -94,13 +104,14 @@
   removed <- integer(2L)
   if (is.null(x1) && is.null(x2) && !any(absent)) {
     bounds <- .window(truncation)
-    N <- c(.number(N1, "N1", 2, integer=TRUE), .number(N2, "N2", 2, integer=TRUE))
+    N <- c(.number(N1, "N1", 1, integer=TRUE), .number(N2, "N2", 1, integer=TRUE))
     average <- c(.number(mean1, "mean1"), .number(mean2, "mean2"))
+    # sd() of a single observation is missing.
+    if (N[1L] == 1 && length(sd1) == 1L && is.na(sd1)) sd1 <- 0
+    if (N[2L] == 1 && length(sd2) == 1L && is.na(sd2)) sd2 <- 0
     sds <- c(.number(sd1, "sd1", 0), .number(sd2, "sd2", 0))
+    if (any(N == 1 & sds > 0)) .tt_error("The standard deviation of a single observation is zero.")
     ss <- (N - 1) * sds^2
-    if (any(sds <= 0) || any(ss <= 0)) {
-      .tt_error("Supply positive standard deviations ('sd1' and 'sd2') for both groups.")
-    }
     if (any(average < bounds[,1L] | average > bounds[,2L])) {
       .tt_error("The group means must be within the specified truncation windows.")
     }
@@ -137,21 +148,17 @@
     if (any(removed)) .tt_warn(sprintf("Truncation removed %d and %d observations from groups 1 and 2.",
                                        removed[1L], removed[2L]), "RoBTT_trimmed", counts=removed)
     N <- lengths(groups)
-    if (any(N < 2L)) {
-      bad <- which(N < 2L)[1L]
-      .tt_error(sprintf("Each group requires at least two retained observations (group %d has %d).", bad, N[bad]))
-    }
     average <- vapply(groups, function(x) if (all(x == x[1L])) x[1L] else mean(x), 0)
     ss <- vapply(groups, function(x) if (all(x == x[1L])) 0 else sum((x - mean(x))^2), 0)
-    if (any(ss <= 0)) {
-      bad <- which(ss <= 0)[1L]
-      .tt_error(sprintf("Group %d has no within-group variation in the retained observations. Each group requires positive variation.", bad))
-    }
   } else {
     .tt_error("Supply either 'x1' and 'x2' or both groups' means, standard deviations and sizes.")
   }
   if (any(!is.finite(ss)) || sum(as.double(N)) > .Machine$integer.max) {
     .tt_error("The sample sizes or sums of squares exceed the supported range.")
+  }
+  if (all(ss <= 0)) .tt_error("At least one group needs observations that differ.")
+  if (any(ss <= 0 & (average == bounds[,1L] | average == bounds[,2L]))) {
+    .tt_error("All observations of a group lie on a truncation bound, so that the posterior can be improper.")
   }
   list(groups=groups, N=N, average=average, ss=ss, window=bounds, removed=removed)
 }
@@ -189,13 +196,16 @@ prior_none <- function(prior_weights = 1) {
   }
   fixed <- x$distribution == "point"
   if (fixed && id %in% c("mu","sigma2")) .tt_error("The two common priors must be continuous.")
-  if (id %in% c("rho","nu","sigma2") && (x$lower < 0 || (fixed && x$lower == 0))) {
-    .tt_error(sprintf("Use a positive prior for '%s'. Set its lower truncation bound to zero.", id))
+  if (!id %in% c("rho","nu","sigma2")) return(x)
+  range <- c(0, if (id=="rho") 1 else Inf)
+  if (x$upper <= range[1L] || x$lower >= range[2L]) {
+    .tt_error(sprintf("The prior for '%s' has no mass %s.", id, if (id=="rho") "between zero and one" else "above zero"))
   }
-  if (id=="rho" && (x$upper > 1 || (fixed && x$upper == 1))) {
-    .tt_error("Use a precision fraction strictly between zero and one. Set the upper prior bound to one.")
-  }
-  x
+  if (x$lower >= range[1L] && x$upper <= range[2L]) return(x)
+  limits <- c(max(x$lower, range[1L]), min(x$upper, range[2L]))
+  .tt_warn_now(sprintf("The prior for '%s' was truncated to (%s, %s).", id, format(limits[1L]), format(limits[2L])),
+               "RoBTT_truncated_prior")
+  prior(x$distribution, x$parameters, list(limits[1L], limits[2L]), prior_weights=x$weight)
 }
 
 .hypotheses <- function(null, alt, id) {

@@ -8,7 +8,7 @@ test_that("the model space separates roles from parameter values", {
   expect_equal(sum(setup$models$prior_prob),1)
   expect_equal(names(as.data.frame(setup))[1:2],c("component","parameter"))
   expect_error(check_setup(prior_rho=prior("point",list(0))),class="RoBTT_input_error")
-  expect_error(check_setup(prior_sigma2=prior("normal",list(0,1))),class="RoBTT_input_error")
+  expect_warning(check_setup(prior_sigma2=prior("normal",list(0,1)),silent=TRUE),class="RoBTT_truncated_prior")
   expect_error(check_setup(prior_delta=NULL,prior_delta_null=NULL),class="RoBTT_input_error")
 })
 
