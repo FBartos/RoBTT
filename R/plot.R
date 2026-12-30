@@ -8,13 +8,16 @@
 }
 
 # The prior of the degrees of freedom applies to nu - 2.
+# Shift from the prior scale as derived at `.prior_density()`.
 .law_shift <- function(id) if (id=="nu") 2 else 0
 
+# Supply reflection limits for `.parameter_panel()` and `.diagnostic_panels()`.
 .quantity_support <- function(id, law) {
   if (id %in% names(.components)) return(c(law$lower,law$upper) + .law_shift(id))
   if (id %in% c("pooled_sigma","sigma2","sigma[1]","sigma[2]")) c(0,Inf) else c(-Inf,Inf)
 }
 
+# Continuous component estimate defined at `.parameter_panel()`.
 .kernel_density <- function(x, grid, support) {
   if (length(x)<2L || !is.finite(stats::sd(x)) || stats::sd(x)==0) {
     .tt_error("A continuous posterior density is unavailable for a constant chain.", "RoBTT_diagnostic_error")
@@ -22,12 +25,14 @@
   BayesTools::bt_reflect_kde(x, grid, support)
 }
 
+# Sum coincident atoms as defined at `.parameter_panel()`.
 .point_masses <- function(x, mass) {
   at <- unique(x)
   data.frame(x=at, mass=vapply(at,function(v) sum(mass[x==v]),0))
 }
 
 # A display window for the draws and a grid that also covers a wider axis.
+# Continuous display range and grid used by `.parameter_panel()` and `.diagnostic_panels()`.
 .display_grid <- function(x, weights, support) {
   window <- BayesTools::bt_distribution_range(draws=x, weights=weights, support=support)
   pad <- diff(window$limits)*c(-.5,.5)
@@ -35,6 +40,61 @@
   list(window=window$limits, quantiles=unname(window$quantiles), x=seq(ends[1L],ends[2L],length.out=512L))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Mixtures of densities and point masses
+#'
+#' `prepare_tt_plot()` requests the posterior and optionally the prior
+#' of a reported quantity on the selected scale.
+#'
+#' @section Model and estimand of a distribution panel:
+#' For the full ensemble or the alternative of `id`, let \eqn{E}
+#' be the selected models. Write \eqn{b_m} for the model probabilities
+#' under the prior or posterior, \eqn{C} for models with a continuous
+#' quantity and \eqn{x_m} for the fixed values in other models.
+#' The displayed density and atom probabilities are
+#' \deqn{a_m=\frac{b_m}{\sum_{k\in E}b_k},\quad f(x)=\sum_{m\in E\cap C}a_m f_m(x),\quad P(X=x)=\sum_{m\in E\setminus C}a_m\mathbf{1}_{x_m=x}.}
+#' For the log SD ratio apply the transformation in `rho2logsdr`
+#' to the random variable before estimating the density.
+#'
+#' @section Derivation:
+#' 1. `tt_samples()` selects the rows. `BayesTools::bt_sample_info()`
+#'    supplies their model indices and conditional log model masses.
+#'    Exponentiate these for `mass` under the posterior. Normalize
+#'    `prior_weight` separately over the same models for the prior.
+#' 2. `BayesTools::bt_sample_masks()` identifies atoms. For continuous
+#'    rows send values, posterior model mass divided by row count
+#'    and overall support to `BayesTools::bt_distribution_range()`.
+#'    `.display_grid()` extends its window half a width on each side,
+#'    clips to support and uses 512 equally spaced points.
+#' 3. For each continuous model `.kernel_density()` passes its draws,
+#'    grid and reflection limits to `BayesTools::bt_reflect_kde()`.
+#'    `.quantity_support()` uses shifted law limits for tested
+#'    parameters, nonnegative ranges for SDs and variance, and the
+#'    real line for locations and log ratios. `.prior_density()`
+#'    evaluates the analytical overlay. Multiply each curve by
+#'    its corresponding mass and sum pointwise.
+#' 4. `.point_masses()` sums weights at equal positions. Normal
+#'    models have \eqn{\nu=\infty}, represented by a separate tick.
+#'    Send the lines and spikes to `BayesTools::bt_plot_spec()`.
+#'
+#' @section What must not change:
+#' Keep the continuous mass on its original probability scale.
+#' Do not smooth atoms or use the display position of infinity in
+#' posterior calculations.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-plots.R` and `tests/testthat/test-review.R`
+#' @param object Current fit.
+#' @param id Quantity to display.
+#' @param transform Display the log SD ratio.
+#' @param conditional Restrict to the declared alternative.
+#' @param prior Include the corresponding prior.
+#' @return A detached distribution panel.
+#' @noRd
 .parameter_panel <- function(object, id, transform, conditional, prior) {
   .choice(id, .quantities, "parameter")
   if (transform && id!="rho") .tt_error("Use 'transform_rho' only with 'rho'.")
@@ -97,6 +157,43 @@
     metadata=list(fixed_x_ticks=!is.null(axis$fixed_ticks)))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Prior density on the reporting scale
+#'
+#' `.parameter_panel()` calls this for each continuous prior curve.
+#'
+#' @section Model and estimand of a transformed prior:
+#' If a parameter \eqn{Z} has normalized prior density \eqn{f} and
+#' \eqn{X=T(Z)} for increasing \eqn{T}, the display density is
+#' \eqn{dP(X\le x)/dx}.
+#'
+#' @section Derivation:
+#' 1. Differentiate \eqn{P(Z\le T^{-1}(x))}. With `z` equal to
+#'    \eqn{T^{-1}(x)}, this gives \eqn{f(z)/T'(z)}.
+#' 2. For Student degrees of freedom subtract two to recover the
+#'    excess. This translation and the identity have unit derivative.
+#'    For the log SD ratio, `rho2logsdr` gives
+#'    \deqn{z=(1+\exp(-2x))^{-1},\qquad f_X(x)=2z(1-z)f(z).}
+#' 3. Exponentiate `BayesTools::bt_log_density()` of `law` at valid
+#'    `z`, dividing by `jac` for the log ratio. The curve is zero
+#'    outside the open interval used for evaluation.
+#'
+#' @section What must not change:
+#' Transform the prior density with the inverse Jacobian. Point
+#' probabilities are unchanged by a one-to-one transformation.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `maths/checks/paired.wl` and `tests/testthat/test-plots.R`
+#' @param law Continuous prior.
+#' @param id Tested parameter.
+#' @param x Grid on the displayed scale.
+#' @param transform Whether to use the log SD ratio.
+#' @return Prior density values before model weighting.
+#' @noRd
 .prior_density <- function(law, id, x, transform) {
   z <- if (transform) rho2logsdr$inv(x) else x-.law_shift(id)
   valid <- z>law$lower & z<law$upper
@@ -106,6 +203,47 @@
   density
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Within-chain distributions and autocorrelations
+#'
+#' `prepare_tt_plot()` separates the sampled coordinates by model
+#' and chain before preparing diagnostic curves.
+#'
+#' @section Model and estimand of a chain diagnostic:
+#' For a stationary retained chain \eqn{X_1,\ldots,X_n} of one model,
+#' the trace shows the reported parameter at each saved iteration.
+#' The density estimates its marginal law. The lag \eqn{k}
+#' autocorrelation estimates \eqn{\mathrm{Corr}(X_t,X_{t+k})}.
+#'
+#' @section Derivation:
+#' 1. Skip coordinates flagged as atoms by `BayesTools::bt_sample_masks()`.
+#'    Split rows by the chain from `BayesTools::bt_sample_info()`.
+#'    Use its iteration index for the trace.
+#' 2. For density use `.display_grid()` and `.kernel_density()` as
+#'    in `.parameter_panel()`, with equal weights within each chain.
+#' 3. For autocorrelation center `x` at the chain mean. Dividing the
+#'    empirical lag covariance by the lag-zero covariance cancels
+#'    their common divisor \eqn{n}. `stats::acf()` returns
+#'    \deqn{\hat r_k=\frac{\sum_{t=1}^{n-k}(x_t-\bar x)(x_{t+k}-\bar x)}{\sum_{t=1}^n(x_t-\bar x)^2},\qquad 0\le k\le\min(\mathrm{lags},n-1).}
+#'
+#' @section What must not change:
+#' Lags count retained draws. Never pair observations across chains
+#' or apply posterior model probabilities to the diagnostics.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-plots.R`
+#' @param object Current fit.
+#' @param id Quantity on its reporting scale.
+#' @param kind Trace, density or autocorrelation.
+#' @param show_models Selected model indices.
+#' @param lags Maximum requested lag.
+#' @param title Include model titles.
+#' @return One diagnostic panel or a collection.
+#' @noRd
 .diagnostic_panels <- function(object, id, kind, show_models, lags, title) {
   if (is.null(id)) id <- "mu"
   if (identical(id,"sigma")) id <- "pooled_sigma"
