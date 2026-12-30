@@ -56,9 +56,15 @@ test_that("compiled Normal and Student targets include interval, prior and chart
     data <- .stan_data(obs,m)
     fit <- .quiet_stan(.stan_sample(data,m,settings,123))
     score <- .stan_target(fit)
-    for (z in list(.initial_z(data,m)$z, seq(-.7,.4,length.out=data$P))) {
+    points <- list(.initial_z(data,m)$z, seq(-.7,.4,length.out=data$P))
+    for (z in points) {
       expect_equal(score(z),.reference_target(data,m,z),tolerance=1e-7)
     }
+    batch <- attr(score, "bt_batch", exact=TRUE)
+    rows <- do.call(rbind, points)
+    colnames(rows) <- sprintf("z[%d]", seq_len(data$P))
+    expect_identical(batch(rows), vapply(points, score, 0))
+    expect_identical(batch(rows[2, , drop=FALSE]), score(points[[2]]))
   }
 })
 
