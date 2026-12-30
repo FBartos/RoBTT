@@ -55,6 +55,7 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
        silent=.flag(silent,"silent"))
 }
 
+# Diagnostic thresholds used by `RoBTT()` and `update.RoBTT()`.
 .component_issues <- function(result, checks) {
   d <- result$diagnostics
   issues <- result$messages
@@ -75,6 +76,7 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
   unique(issues)
 }
 
+# Collect the component evidence and warnings described at `.assemble()`.
 .sample_candidate <- function(job, obs, settings) {
   messages <- character()
   fit <- withCallingHandlers(
@@ -95,6 +97,7 @@ set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
 }
 environment(.load_worker) <- baseenv()
 
+# Dispatch the models defined at `RoBTT()` and scored at `.assemble()`.
 .fit_models <- function(plan, obs, settings, subset=seq_along(plan), previous=NULL, is_JASP=FALSE) {
   if (!length(subset)) return(list())
   base <- if (is.null(settings$seed)) sample.int(.Machine$integer.max,1L) else settings$seed
@@ -140,6 +143,57 @@ is.RoBTT <- function(x) {
   object$storage
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Marginal likelihoods and posterior model probabilities
+#'
+#' `RoBTT()` and `update.RoBTT()` combine the component fits here.
+#'
+#' @section Model and estimand of model averaging:
+#' For independent observations retained within the two group windows,
+#' let \eqn{L_m} be the Normal or Student likelihood in `paired.stan`,
+#' \eqn{\Pi_m} the component prior from `.plan()` and \eqn{w_m} the
+#' prior model probability. Integrate over free parameters, evaluating
+#' fixed coordinates at their declared values.
+#' \deqn{Z_m=\int L_m(y\mid\theta)\,d\Pi_m(\theta),\qquad p_m=P(M=m\mid y)=\frac{w_m Z_m}{\sum_k w_k Z_k}.}
+#' The posterior of a quantity \eqn{X} is the mixture
+#' \eqn{\sum_m p_m P(X\in\cdot\mid y,m)}.
+#'
+#' @section Derivation:
+#' 1. Change variables to the free `z` in `paired.stan`. With joint
+#'    log density \eqn{\ell_m} including support Jacobians,
+#'    \deqn{Z_m=\int_{\mathbb R^{P_m}}\exp[\ell_m(z)]\,dz.}
+#'    `.fit_component()` sends the complete posterior chains of `z`
+#'    and `.stan_target()` to `BayesTools::bt_bridge_draws()` with the
+#'    proposal method, iteration limit, repetitions and bridge seed.
+#'    `logml` collects the resulting estimates of \eqn{\log Z_m}.
+#' 2. Bayes' rule gives unnormalized log probabilities
+#'    \eqn{\log w_m+\log Z_m}. `BayesTools::bt_model_weights()` takes
+#'    `logml`, `weights` and `status` for the probability table.
+#' 3. `BayesTools::bt_ensemble()` takes the joint physical `sources`
+#'    and the same log masses. A draw among \eqn{D_m} retained draws
+#'    of model \eqn{m} carries mass \eqn{p_m/D_m}.
+#'
+#' @section What must not change:
+#' Common improper priors leave an arbitrary common factor in the
+#' evidences. Only ratios within this analysis have meaning. Omit no
+#' positive-weight component on account of a diagnostic warning.
+#' Storage settings preserve the joint population.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-target.R`, `tests/testthat/test-ensemble.R`
+#' and `tests/testthat/test-compatibility.R`
+#' @param call Original fit call.
+#' @param obs Retained observations and windows.
+#' @param plan Ordered components.
+#' @param weights Prior probabilities in component order.
+#' @param results Component fits with sources and log evidences.
+#' @param settings Fit, diagnostic and storage settings.
+#' @return Locked fit with the posterior population and model probabilities.
+#' @noRd
 .assemble <- function(call, obs, plan, weights, results, settings) {
   logml <- vapply(results, function(x) x$logml, 0)
   status <- vapply(results, function(x) x$status, "")
@@ -172,6 +226,54 @@ is.RoBTT <- function(x) {
 # for the inverse variance. The bound does not hold if the value is an end of
 # 'prior_mu' with an unbounded density, which is refused, as the SD can also
 # approach zero with the degrees of freedom of a Student model.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Boundary check for a constant group
+#'
+#' `RoBTT()` checks for possible divergence of the evidence before fitting.
+#'
+#' @section Model and estimand of the boundary order:
+#' For \eqn{n} identical observations in one group, consider the limit
+#' in which its SD tends to zero while the other SD stays positive and
+#' finite. Check the power of the evidence integral near that limit
+#' under the prior laws in `.plan()`. The admission rule is given in
+#' the RoBTT help.
+#'
+#' @section Derivation:
+#' 1. Let \eqn{e} be the other group's share of precision. The variance
+#'    formulas give \eqn{v=2e\sigma_{\rm other}^2} and variance
+#'    \eqn{v/[2(1-e)]} for the constant group. On this path the SD
+#'    is of order \eqn{\sqrt e}.
+#' 2. At fixed shape, a peak of height of order \eqn{e^{-n/2}}
+#'    has location width of order \eqn{\sqrt e}. Integration against
+#'    a bounded location density gives order \eqn{e^{-(n-1)/2}}.
+#' 3. A density of order \eqn{x^{r-1}} at distance \eqn{x} from an
+#'    endpoint has boundary order \eqn{r}. `BayesTools::bt_law_end_asymp()`
+#'    takes the law and the relevant side. Use orders \eqn{r} for
+#'    the share and \eqn{s} for `sigma2`. Changing \eqn{v} to other
+#'    variance at fixed \eqn{e} contributes a factor \eqn{2e}. Thus
+#'    the local power integral converges when
+#'    \deqn{\int_0^\epsilon e^{r+s-1-(n-1)/2}\,de<\infty\quad\Longleftrightarrow\quad r+s>(n-1)/2.}
+#' 4. `order` uses zero for the inverse variance contribution and
+#'    infinity if variance is bounded away from zero. A fixed or
+#'    restricted share can exclude this path. For a singleton the
+#'    likelihood exponent after location integration is zero.
+#'
+#' @section What must not change:
+#' Check the upper share endpoint for constant group one and the lower
+#' for group two. Screen an unbounded location prior at the repeated
+#' value separately, except for Normal models with fixed share.
+#' This local calculation concerns one path to the boundary.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R`
+#' @param obs Retained sample summaries.
+#' @param plan Ordered component laws.
+#' @return Invisible NULL on acceptance, otherwise an error.
+#' @noRd
 .check_equal_groups <- function(obs, plan) {
   end_order <- function(law, side) BayesTools::bt_law_end_asymp(law, side)$order
   for (g in which(obs$ss <= 0)) {
@@ -203,6 +305,42 @@ is.RoBTT <- function(x) {
 # the Student likelihood uniformly across both truncated and untruncated
 # models and guarantees a proper posterior for all admitted priors. A single
 # observation equal to them adds one to their number.
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Multiplicity limit for Student observations
+#'
+#' `RoBTT()` screens the retained groups for a collapsing Student scale.
+#'
+#' @section Model and estimand of the tie count:
+#' For a Student component let \eqn{k} be the largest multiplicity in
+#' a group of size \eqn{n>1}. The RoBTT help limits the fraction of ties
+#' to two thirds, with a stricter bound when the other group consists
+#' of one observation equal to a most frequent value.
+#'
+#' @section Derivation:
+#' 1. For scale \eqn{s} tending to zero at a repeated location, each
+#'    matching observation contributes a factor of order \eqn{s^{-1}}.
+#'    At fixed nonzero distance the Student kernel contributes
+#'    \eqn{s^{-1}(1+c/s^2)^{-(\nu+1)/2}=O(s^\nu)} for \eqn{c>0}.
+#' 2. The limiting power as \eqn{\nu} decreases to two is
+#'    \eqn{2(n-k)-k}. Allow one more peak factor if `joined` is true.
+#'    Requiring a nonnegative power gives the count rule
+#'    \deqn{3k\le 2n-\mathbf{1}_{\rm joined}.}
+#'    `max_tie` is the maximum of the tabulated multiplicities.
+#'
+#' @section What must not change:
+#' Apply the rule if any Student model is present. It is a conservative
+#' screen even when the prior fixes the degrees of freedom.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R`
+#' @param obs Retained individual observations.
+#' @param plan Component families.
+#' @return Invisible NULL on acceptance, otherwise an error.
+#' @noRd
 .check_student_ties <- function(obs, plan) {
   if (!any(vapply(plan, function(m) m$family == "student", TRUE))) return(invisible(NULL))
   for (g in seq_len(2L)) {
@@ -225,6 +363,46 @@ is.RoBTT <- function(x) {
   }
   invisible(NULL)
 }
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Fit the crossed two-group models
+#'
+#' Construct the posterior population used by `tt_samples()`.
+#'
+#' @section Model and estimand of the fitted population:
+#' Independent Normal or Student groups have a standardized mean
+#' difference, a precision share and a common tail family. Given the
+#' retained data, the target joint law of model and parameters is
+#' \deqn{P(m,d\theta\mid y)=\frac{w_m L_m(y\mid\theta)\,d\Pi_m(\theta)}{\sum_k w_k\int L_k(y\mid t)\,d\Pi_k(t)}.}
+#'
+#' @section Derivation:
+#' 1. `.observations()` resolves the retained sample. A finite endpoint
+#'    selects the truncated defaults in `.plan()` and removes an
+#'    unspecified Student alternative. `.check_equal_groups()` and
+#'    `.check_student_ties()` screen for improper posteriors.
+#' 2. `.fit_models()` samples each conditional posterior and estimates
+#'    its normalizer. `.assemble()` combines these with the model
+#'    probabilities from `.weights()`.
+#'
+#' @section What must not change:
+#' All candidates use the same retained observations and windows.
+#' Separate chain warnings from model inclusion.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-review.R`
+#' @param x1,x2,mean1,mean2,sd1,sd2,N1,N2,truncation Inputs to `.observations()`.
+#' @param prior_delta,prior_rho,prior_nu,prior_delta_null,prior_rho_null,prior_nu_null Hypothesis laws.
+#' @param prior_mu,prior_sigma2 Common laws.
+#' @param chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent Fit settings.
+#' @param ... Optional progress integration.
+#' @return A locked model ensemble.
+#' @name RoBTT
+#' @noRd
+NULL
 
 RoBTT <- function(x1=NULL, x2=NULL,
                   mean1=NULL, mean2=NULL, sd1=NULL, sd2=NULL, N1=NULL, N2=NULL,
@@ -254,6 +432,44 @@ RoBTT <- function(x1=NULL, x2=NULL,
   names(results) <- names(plan)
   .assemble(match.call(), obs, plan, .weights(plan), results, settings)
 }
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Revise prior model probabilities or repeat component fits
+#'
+#' Update the posterior population of `RoBTT()`.
+#'
+#' @section Model and estimand of a reweighted fit:
+#' For the original models, data and parameter priors, new relative
+#' model weights \eqn{a_m\ge0} give posterior probabilities
+#' \eqn{p'_m=a_m Z_m/\sum_k a_k Z_k}, with component evidences \eqn{Z_m}.
+#'
+#' @section Derivation:
+#' 1. Divide `prior_weights` by their maximum and then by the sum of
+#'    the scaled weights. The maximum cancels, giving
+#'    \eqn{w'_m=a_m/\sum_k a_k}. Otherwise keep the saved probabilities.
+#' 2. Only requested refits replace component results. Pass `weights`
+#'    and `results` to `.assemble()`. The normalizer of the prior
+#'    weights cancels in the posterior ratio.
+#'
+#' @section What must not change:
+#' Changing only model weights leaves every conditional posterior and
+#' evidence estimate intact, including those now given zero weight.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-review.R`
+#' @param object Current fit.
+#' @param refit_failed Retry components with warnings when applicable.
+#' @param prior_weights Relative model weights in fit order.
+#' @param chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent Revised settings.
+#' @param ... Optional progress integration.
+#' @return A new locked fit.
+#' @name update.RoBTT
+#' @noRd
+NULL
 
 update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=NULL,
                          iter=NULL, warmup=NULL, thin=NULL, parallel=NULL, control=NULL,
