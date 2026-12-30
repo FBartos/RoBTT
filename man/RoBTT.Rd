@@ -127,7 +127,7 @@ where this SD is zero, for example when \code{prior_sigma2} has a positive lower
 limit. Otherwise the call fails. \code{prior_rho = NULL} fits equal variances only.
 A group whose observations all lie on a truncation limit is refused under any prior,
 and one whose observations equal an end of \code{prior_mu} with an unbounded density is
-refused except in Normal models of equal variances. For Student models, at most
+refused except in Normal models with a fixed \code{rho}. For Student models, at most
 two-thirds of the retained observations in a group of two or more may share the
 same value, and fewer if it is also the value of a single observation in the other
 group. Beyond that, the posterior can be improper when the degrees of
