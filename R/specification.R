@@ -53,6 +53,40 @@
   list(is_JASP = .flag(dots$is_JASP, "is_JASP"))
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Resolve the two retention windows
+#'
+#' `.observations()` applies the limits. `check_setup()` only asks
+#' whether the specification selects truncated defaults.
+#'
+#' @section Model and estimand of retention limits:
+#' Each group retains values in a closed interval \eqn{[L_g,U_g]}.
+#' Use the supplied endpoints, the whole line by default, or distances
+#' of \eqn{k} sample SDs from the original sample mean.
+#'
+#' @section Derivation:
+#' 1. For a common `sigma` concatenate both groups. For `sigma1` and
+#'    `sigma2` take each group separately. For the resulting `x` of
+#'    length \eqn{n}, `distance` computes
+#'    \deqn{\bar x=\sum_i x_i/n,\quad d^2=\sum_i(x_i-\bar x)^2/(n-1),\quad (L,U)=(\bar x-kd,\bar x+kd).}
+#' 2. Repeat a common interval in both rows of `bounds`. In setup,
+#'    a distance or any finite endpoint selects truncation.
+#'
+#' @section What must not change:
+#' Compute the endpoints once before removing observations. The common
+#' sample SD includes between-group variation.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R` and `tests/testthat/test-review.R`
+#' @param truncation Common or group-specific limits or distances.
+#' @param groups Original samples.
+#' @param setup Return only the truncation flag.
+#' @return Two rows of limits or a logical flag.
+#' @noRd
 .window <- function(truncation, groups = NULL, setup = FALSE) {
   if (is.null(truncation)) {
     if (setup) return(FALSE)
@@ -96,6 +130,50 @@
   bounds
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Retained data and Normal sufficient statistics
+#'
+#' `RoBTT()` supplies these records to each model in the comparison.
+#'
+#' @section Model and estimand of the retained sample:
+#' For independent Normal or Student observations in group \eqn{g},
+#' condition on the interval from `.window()`. For the retained set
+#' \eqn{I_g} return `N`, `average` and `ss` given by
+#' \deqn{n_g=|I_g|,\qquad \bar y_g=\sum_{i\in I_g}y_i/n_g,\qquad Q_g=\sum_{i\in I_g}(y_i-\bar y_g)^2.}
+#' Student models also need the retained individual observations.
+#'
+#' @section Derivation:
+#' 1. `keep` includes both endpoints. Count its complement in `removed`.
+#'    For supplied summaries use \eqn{Q=(n-1)d^2} from the definition
+#'    of sample SD \eqn{d}, with \eqn{Q=0} for a singleton.
+#' 2. To check a bounded summary, measure distances from the nearer
+#'    endpoint in units of `width` \eqn{w=U-L}. Their mean is
+#'    \eqn{p=\min(\bar y-L,U-\bar y)/w}. At fixed sum \eqn{np},
+#'    moving two interior values apart increases their sum of squares.
+#'    A maximizer thus has `k` ones, one remainder `r` if positive,
+#'    and zeros elsewhere, where \eqn{k=\lfloor np\rfloor,\ r=np-k}.
+#' 3. Subtract the squared mean term and rescale to obtain `ss_max`.
+#'    \deqn{Q_{\max}=w^2[k+r^2-np^2]=\frac{w^2}{n}[k(n(1-2p)+k)+(n-1)r^2].}
+#'    With one finite endpoint at distance \eqn{a} from the mean,
+#'    concentrate the total distance \eqn{na} in one value. This gives
+#'    \eqn{Q_{\max}=(na)^2-na^2=n(n-1)a^2}.
+#'
+#' @section What must not change:
+#' Summaries already describe retained data. The Normal likelihood uses
+#' the raw sample density reconstructed from the summaries.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `maths/checks/paired.wl`, `tests/testthat/test-compatibility.R` and
+#' `tests/testthat/test-target.R`
+#' @param x1,x2 Raw groups.
+#' @param mean1,mean2,sd1,sd2,N1,N2 Retained summaries in place of raw data.
+#' @param truncation Window specification.
+#' @return Retained groups if available, summaries, windows and removed counts.
+#' @noRd
 .observations <- function(x1, x2, mean1, mean2, sd1, sd2, N1, N2, truncation) {
   stats <- list(mean1, mean2, sd1, sd2, N1, N2)
   absent <- vapply(stats, is.null, logical(1))
@@ -162,6 +240,7 @@
   list(groups=groups, N=N, average=average, ss=ss, window=bounds, removed=removed)
 }
 
+# Structural marker and weight interpreted by `.plan()`.
 prior_none <- function(prior_weights = 1) {
   weight <- .number(prior_weights, "prior_weights", 0)
   if (weight == 0) .tt_error("Use NULL to omit a hypothesis or specify a positive weight.")
@@ -170,6 +249,7 @@ prior_none <- function(prior_weights = 1) {
 
 # These laws use the same constant in every component. Evidence with a
 # common improper prior is meaningful only in ratios within this fit.
+# Common reference measures are defined at `.plan()`.
 .reference_prior <- function(parameter) {
   variance <- parameter == "sigma2"
   structure(list(distribution=if (variance) "inverse_variance" else "flat",
@@ -183,6 +263,7 @@ prior_none <- function(prior_weights = 1) {
 .groups <- c("mu[1]", "mu[2]", "sigma[1]", "sigma[2]")
 .quantities <- c(names(.components), "mu", "sigma2", "pooled_sigma", .groups)
 
+# Support restrictions and point hypotheses are defined at `.plan()`.
 .check_law <- function(x, id) {
   if (inherits(x, "RoBTT_absent")) {
     if (id=="nu") return(x)
@@ -207,12 +288,67 @@ prior_none <- function(prior_weights = 1) {
   prior(x$distribution, x$parameters, list(limits[1L], limits[2L]), prior_weights=x$weight)
 }
 
+# Role selection for each axis is defined at `.plan()`.
 .hypotheses <- function(null, alt, id) {
   pair <- Filter(Negate(is.null), list(null=null, alternative=alt))
   if (!length(pair)) .tt_error(sprintf("Specify at least one hypothesis for '%s'.", id))
   lapply(pair, .check_law, id=id)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Cross the hypotheses and assign prior laws
+#'
+#' `RoBTT()` and `check_setup()` use the same component definitions.
+#'
+#' @section Model and estimand of the prior ensemble:
+#' A model \eqn{m} chooses one declared role on each of three axes,
+#' effect \eqn{\delta}, precision share \eqn{\rho} and tail family.
+#' Conditional on that model, the midpoint \eqn{\mu}, reference variance
+#' \eqn{v}, effect, share and any Student excess \eqn{h=\nu-2} have
+#' independent scalar laws. For role weights \eqn{w_{jm}},
+#' \deqn{P(M=m)=\frac{\prod_j w_{jm}}{\sum_k\prod_j w_{jk}}.}
+#' Default alternatives are Cauchy with center zero and scale
+#' \eqn{1/\sqrt{2}}, \eqn{\mathrm{Beta}(1,1)} and rate-one exponential
+#' on \eqn{h}. Default nulls fix zero effect, equal precision and
+#' Normal errors. A truncated fit omits the Student alternative by
+#' default. These are the defaults in the RoBTT help.
+#'
+#' @section Derivation:
+#' 1. Without truncation the default common measure is
+#'    \eqn{d\mu\,dv/v} for \eqn{v>0}, up to shared constants.
+#'    With truncation the defaults have joint density
+#'    \eqn{e^{-v}/[\pi(1+\mu^2)]} on that domain.
+#' 2. `.hypotheses()` drops NULL roles. `.check_law()` maps
+#'    `prior_none()` to points at \eqn{0} or \eqn{1/2} for effect
+#'    or share. On the tail axis it denotes the Normal family.
+#'    Restrict proper laws to the intersection of their supports with
+#'    \eqn{0<\rho<1}, \eqn{v>0} or \eqn{h>0} as applicable.
+#'    `BayesTools::prior()` receives the family, parameters, intersected
+#'    limits and unchanged weight for a normalized restricted law.
+#' 3. `grid` crosses roles with tail varying fastest. `active` records
+#'    the alternative roles. `log_prior` sums their selected log weights
+#'    including any Normal marker before dropping its coordinate.
+#' 4. `.weights()` subtracts the largest log weight from `lp` before
+#'    exponentiating. The common multiplier cancels in `w/sum(w)`.
+#'
+#' @section What must not change:
+#' Role, presence of a point and likelihood family are distinct. A
+#' fixed Student excess receives the same shift as a continuous one.
+#' Only the three hypotheses contribute model weights.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-ensemble.R`, `tests/testthat/test-review.R`
+#' and `tests/testthat/test-compatibility.R`
+#' @param prior_delta,prior_rho,prior_nu Alternative laws or omissions.
+#' @param prior_delta_null,prior_rho_null,prior_nu_null Null laws or omissions.
+#' @param prior_mu,prior_sigma2 Common laws or defaults.
+#' @param truncated Whether any retention limit is finite.
+#' @return Ordered models with family, roles, laws and log prior weights.
+#' @noRd
 .plan <- function(prior_delta, prior_rho, prior_nu, prior_delta_null, prior_rho_null,
                   prior_nu_null, prior_mu, prior_sigma2, truncated) {
   if (is.null(prior_mu)) prior_mu <- if (truncated) prior("cauchy", list(0,1)) else .reference_prior("mu")
@@ -237,12 +373,39 @@ prior_none <- function(prior_weights = 1) {
   candidates
 }
 
+# Normalize the model probabilities derived at `.plan()`.
 .weights <- function(plan) {
   lp <- vapply(plan, function(m) m$log_prior, 0)
   w <- exp(lp - max(lp))
   if (any(!is.finite(w) | w == 0)) .tt_error("The prior model odds exceed the supported numerical range.")
   w/sum(w)
 }
+
+# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
+# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
+# same quantities.
+#' Log SD ratio and its derivative
+#'
+#' `.parameter_panel()` and `.prior_density()` use this transformation.
+#'
+#' @section Model and estimand of the log SD ratio:
+#' With group one's share of precision \eqn{\rho}, the ratio of
+#' variances is \eqn{\sigma_2^2/\sigma_1^2=\rho/(1-\rho)}.
+#' Taking half its log gives `fun`, solving for the share gives `inv`,
+#' and differentiating with respect to the share gives `jac`.
+#' \deqn{x=\log(\sigma_2/\sigma_1)=\tfrac12[\log\rho-\log(1-\rho)],\quad \rho=(1+e^{-2x})^{-1},\quad \frac{dx}{d\rho}=\frac{1}{2\rho(1-\rho)}.}
+#'
+#' @section What must not change:
+#' The prior density on the new scale divides by this forward derivative.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `maths/checks/paired.wl` and `tests/testthat/test-plots.R`
+#' @return Forward, inverse and forward derivative functions.
+#' @name rho2logsdr
+#' @noRd
+NULL
 
 rho2logsdr <- list(
   fun=function(x) (log(x) - log1p(-x))/2,
