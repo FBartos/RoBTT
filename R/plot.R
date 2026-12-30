@@ -155,6 +155,46 @@
   if (length(panels)==1L) panels[[1L]] else BayesTools::bt_plot_collection(panels)
 }
 
+#' Prepare and draw RoBTT plots
+#'
+#' Create a serializable plot specification for a posterior distribution
+#' or chain diagnostics. A second R process can draw it without the fit,
+#' the original data or the sampling engine. [BayesTools::bt_prepare_plot()]
+#' accepts the fit and [BayesTools::bt_draw_plot()] accepts the specification.
+#'
+#' @param object A current [RoBTT()] fit.
+#' @param parameter One quantity from [tt_samples()]. For diagnostics,
+#'   `"sigma"` also denotes `"pooled_sigma"` and `NULL` selects `"mu"`.
+#' @param kind Use `"posterior"` for the ensemble or `"trace"`, `"density"`
+#'   or `"autocorrelation"` for diagnostics of individual models.
+#' @param transform_rho For a posterior plot of `"rho"`, show the log ratio
+#'   of the SD in group two to that in group one. See [rho2logsdr].
+#' @param conditional For a posterior plot of `"delta"`, `"rho"` or `"nu"`,
+#'   select models with the corresponding alternative hypothesis.
+#' @param prior Overlay the prior distribution for `"delta"`, `"rho"` or
+#'   `"nu"` on the posterior plot.
+#' @param show_models Distinct model numbers in the order shown by
+#'   `summary(object, type = "models")`. The default considers all models.
+#'   Use only for diagnostics. Models with a fixed value of the parameter
+#'   are skipped. At least one selected model must sample the parameter.
+#' @param lags Positive integer maximum lag for autocorrelation plots.
+#' @param title Include the model number as a diagnostic panel title.
+#' @param data A specification or collection from `prepare_tt_plot()`.
+#' @param plot_type Use `"base"` for base graphics, `"ggplot"` for ggplot2
+#'   or `"data"` to return the specification without drawing it.
+#' @param dots_prior Named list of graphical settings for the prior.
+#'   Use `col` for line color, `lty` for line type, `lwd` for line width
+#'   and `col.fill` for fill color.
+#' @param ... In `bt_prepare_plot()`, arguments to `prepare_tt_plot()`.
+#'   In `draw_tt_plot()`, settings for [BayesTools::bt_draw_plot()] such as
+#'   `main`, `xlab`, `ylab`, `xlim`, `ylim`, `col`, `lty`, `lwd`, `col.fill`
+#'   and `legend`.
+#' @return Preparation returns a `bt_plot_spec` or, for several diagnostic
+#'   panels, a named `bt_plot_collection`. Drawing with base graphics returns
+#'   the drawn specification or a list of specifications invisibly.
+#'   With `"ggplot"` the result is a ggplot object or a collection of them.
+#'   With `"data"` the result is the supplied specification or collection.
+#' @seealso [plot.RoBTT()], [diagnostics()].
 prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
                             transform_rho=FALSE, conditional=FALSE, prior=FALSE,
                             show_models=NULL, lags=30L, title=TRUE) {
@@ -171,8 +211,11 @@ prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
   .diagnostic_panels(object,parameter,kind,show_models,lags,title)
 }
 
+#' @rdname prepare_tt_plot
+#' @method bt_prepare_plot RoBTT
 bt_prepare_plot.RoBTT <- function(object, ...) prepare_tt_plot(object, ...)
 
+#' @rdname prepare_tt_plot
 draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
   if (!inherits(data,c("bt_plot_spec","bt_plot_collection"))) .tt_error("Supply a panel from 'prepare_tt_plot()'.")
   if (!is.null(dots_prior) && (!is.list(dots_prior) ||
@@ -185,12 +228,98 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
            BayesTools_plot_input=function(e) .tt_error(conditionMessage(e)))
 }
 
+#' Plot a RoBTT posterior distribution
+#'
+#' Display the model-averaged posterior or condition on an alternative.
+#' The default plot shows the standardized mean difference `delta`.
+#'
+#' @param x A current [RoBTT()] fit.
+#' @param parameter One quantity from [tt_samples()], for example `"delta"`
+#'   for effect size, `"rho"` for precision allocation or `"nu"` for
+#'   degrees of freedom.
+#' @inheritParams prepare_tt_plot
+#' @param ... Graphical settings passed to [BayesTools::bt_draw_plot()].
+#'   Use `lwd`, `lty`, `col` and `col.fill` for line width, line type, line
+#'   color and fill color, `xlab`, `ylab` and `main` for labels and title,
+#'   and `xlim` and `ylim` for axis ranges.
+#'
+#' @details Continuous curves are kernel density estimates for display.
+#' Each model contributes in proportion to its posterior probability.
+#' Point masses follow the declared priors and use the probability axis.
+#' Normal models contribute a spike at `Inf` for `nu`. Prior curves use
+#' analytical densities with the inverse Jacobian on the log SD-ratio scale.
+#' @return The drawn specification invisibly for `"base"`, a ggplot object
+#'   for `"ggplot"` or the prepared `bt_plot_spec` for `"data"`.
+#' @seealso [prepare_tt_plot()], [diagnostics()].
+#' @examples
+#' \dontrun{
+#' # A short illustrative fit treating the two columns as independent groups
+#' data("fertilization", package = "RoBTT")
+#' fit <- RoBTT(
+#'   x1 = fertilization$Self,
+#'   x2 = fertilization$Crossed,
+#'   prior_delta = prior("cauchy", list(0, 1 / sqrt(2))),
+#'   prior_rho = prior("beta", list(3, 3)),
+#'   seed = 1, chains = 1, warmup = 1000, iter = 2000,
+#'   control = set_control(adapt_delta = 0.95)
+#' )
+#' plot(fit, parameter = "delta")
+#' plot(fit, parameter = "delta", conditional = TRUE, prior = TRUE)
+#' }
 plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FALSE,
                        plot_type="base", prior=FALSE, dots_prior=NULL, ...) {
   panel <- prepare_tt_plot(x,parameter,transform_rho=transform_rho,conditional=conditional,prior=prior)
   draw_tt_plot(panel,plot_type,dots_prior=dots_prior,...)
 }
 
+#' Check the chains of individual RoBTT models
+#'
+#' Inspect trace plots, overlaid chain densities or autocorrelations.
+#' Use `summary(fit, type = "diagnostics")` for numerical diagnostics.
+#'
+#' @name diagnostics
+#' @method diagnostics RoBTT
+#' @aliases diagnostics diagnostics_trace diagnostics_density diagnostics_autocorrelation
+#' @param fit A current [RoBTT()] fit.
+#' @param parameter One quantity from [tt_samples()]. Use `"sigma"` for
+#'   `"pooled_sigma"`. The three shortcuts default to `NULL`, selecting
+#'   the midpoint `"mu"`.
+#' @param type Use `"trace"` or `"chains"` for traces, `"density"` or
+#'   `"densities"` for chain densities and `"autocorrelation"` for
+#'   autocorrelations. Unique prefixes of `"trace"`, `"chains"`, `"density"`
+#'   and `"autocorrelation"` are accepted.
+#' @param show_models Distinct model numbers in the order shown by
+#'   `summary(fit, type = "models")`. The default considers all models.
+#'   Models with fixed values are skipped. Selecting only fixed values
+#'   raises `RoBTT_diagnostic_error`.
+#' @param title Show model numbers in titles. By default titles are shown
+#'   unless a single model number is supplied.
+#' @inheritParams prepare_tt_plot
+#' @param ... Graphical settings passed to [BayesTools::bt_draw_plot()].
+#'   The shortcuts also accept `plot_type` through `...`.
+#' @return With `"data"`, a `bt_plot_spec` for one panel or a named
+#'   `bt_plot_collection` for several. With `"ggplot"`, a ggplot object
+#'   or a collection of them. Base graphics return the drawn specification
+#'   or a list of specifications invisibly.
+#' @seealso [summary.RoBTT()], [check_RoBTT()], [prepare_tt_plot()].
+#' @examples
+#' \dontrun{
+#' # A short illustrative fit treating the two columns as independent groups
+#' data("fertilization", package = "RoBTT")
+#' fit <- RoBTT(
+#'   x1 = fertilization$Self,
+#'   x2 = fertilization$Crossed,
+#'   prior_delta = prior("cauchy", list(0, 1 / sqrt(2))),
+#'   prior_rho = prior("beta", list(3, 3)),
+#'   seed = 1, chains = 1, warmup = 1000, iter = 2000,
+#'   control = set_control(adapt_delta = 0.95)
+#' )
+#' diagnostics(fit, parameter = "delta", type = "chain")
+#' # Model 5 is the first model with a free effect in this ensemble.
+#' diagnostics(fit, parameter = "delta", type = "chain", show_models = 5)
+#' diagnostics(fit, parameter = "delta", type = "autocorrelation")
+#' diagnostics(fit, parameter = "delta", type = "densities")
+#' }
 diagnostics.RoBTT <- function(fit, parameter, type, show_models=NULL, lags=30L,
                         title=is.null(show_models) || length(show_models)>1L, plot_type="base", ...) {
   if (!is.character(type) || length(type)!=1L || is.na(type) || !nzchar(type)) {
@@ -204,16 +333,22 @@ diagnostics.RoBTT <- function(fit, parameter, type, show_models=NULL, lags=30L,
   draw_tt_plot(data,plot_type,...)
 }
 
+#' @rdname diagnostics
+#' @method diagnostics_trace RoBTT
 diagnostics_trace.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
                               title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"trace",show_models,title=title,...)
 }
 
+#' @rdname diagnostics
+#' @method diagnostics_density RoBTT
 diagnostics_density.RoBTT <- function(fit,parameter=NULL,show_models=NULL,
                                 title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"density",show_models,title=title,...)
 }
 
+#' @rdname diagnostics
+#' @method diagnostics_autocorrelation RoBTT
 diagnostics_autocorrelation.RoBTT <- function(fit,parameter=NULL,show_models=NULL,lags=30L,
                                         title=is.null(show_models) || length(show_models)>1L, ...) {
   diagnostics(fit,parameter,"autocorrelation",show_models,lags,title,...)
