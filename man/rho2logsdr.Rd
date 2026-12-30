@@ -11,13 +11,16 @@ A list of three functions, each taking one numeric argument \code{x}.
 rho2logsdr
 }
 \value{
-\code{fun} maps a fraction in (0, 1) to the log SD ratio. \code{inv}
+\code{fun} maps a fraction in (0, 1) to the log SD ratio
+\eqn{\log(x/(1-x))/2}. \code{inv}
 maps a log SD ratio back to a fraction. \code{jac} returns the derivative
 of \code{fun} evaluated at a fraction.
 }
 \description{
 Transform group one's precision fraction \code{rho} to the natural logarithm
 of the population SD in group two divided by that in group one.
+Equal SDs give zero. A positive value means that group two has the
+larger SD. These SDs describe the populations before truncation.
 }
 \examples{
 rho2logsdr$fun(0.5)

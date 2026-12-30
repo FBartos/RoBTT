@@ -25,20 +25,40 @@
 #'   `"sigma[1]"` and `"sigma[2]"`.
 #' @param event A declared alternative (`"delta"`, `"rho"` or `"nu"`) or
 #'   sampling family (`"normal"` or `"student"`). The default uses the full
-#'   ensemble. An alternative can include a point mass.
+#'   ensemble. An alternative can include a point mass. For example,
+#'   `"nu"` selects the declared alternative for tail behavior, whereas
+#'   `"student"` selects every Student model in either hypothesis role.
+#'   A declared event with zero mass raises `bt_empty_event`.
 #' @param n Positive integer number of rows to resample. For `tt_samples()`,
 #'   `NULL` returns the complete weighted population after any conditioning.
 #' @param seed Optional nonnegative integer for resampling or prediction.
-#'   Supply `n` when setting a seed in `tt_samples()`.
+#'   Supply `n` when setting a seed in `tt_samples()`. A supplied seed
+#'   leaves the session's random number state unchanged.
 #' @param ... No extra arguments are accepted. Name the prediction arguments.
 #'
-#' @details Use [BayesTools::bt_sample_info()] to retrieve row origins and
-#' log weights. If model weights are below the numerical resolution of a
-#' resample, resampling warns and uses the representable masses. Use the
-#' full population for weighted inference. Normal models report `nu = Inf`.
+#' @details The means and SDs describe the populations before truncation.
+#' The pooled SD uses retained sample sizes to weight the group variances.
+#' `delta` is the group-two minus group-one mean difference in pooled SDs,
+#' `rho` is group one's fraction of total precision and `nu` is the actual
+#' degrees of freedom. Normal models report `nu = Inf`.
+#'
+#' Each selected model's posterior probability, renormalized over the
+#' selection, is shared equally among its retained draws. Use the full
+#' population and its weights for inference. With `n` specified, rows are
+#' sampled with replacement using those probabilities and the returned
+#' rows have equal weight. If exponentiating a row's log weight gives zero,
+#' resampling warns with `BayesTools_sampling_resolution` and uses the
+#' representable masses.
+#'
+#' [BayesTools::bt_sample_info()] gives the `model` number, `chain`,
+#' `iteration`, row index within the model (`source`), output row number
+#' (`occurrence`) and normalized `log_weight`. Its `log_event_mass` and
+#' `log_model_mass` attributes give the log probability of the event and
+#' the conditional model log probabilities before resampling. The other
+#' attributes are `generation` and `resampled`.
 #' @return `tt_samples()` returns a `bt_samples` object. Use `as.matrix()`
 #'   to extract its values. `coef()` returns a named numeric vector of
-#'   posterior means for `delta` and `rho`.
+#'   posterior means for `delta` and `rho`, including fixed values.
 #' @seealso [summary.RoBTT()], [prepare_tt_plot()].
 tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
   .require_fit(object)
@@ -58,8 +78,9 @@ coef.RoBTT <- function(object, ...) {
 
 #' Print a fitted RoBTT object
 #'
-#' Display the fitting call and model-averaged posterior means of
-#' `delta` and `rho`.
+#' Display the original fitting call and model-averaged posterior means
+#' of `delta` and `rho`. After [update.RoBTT()] the coefficients reflect
+#' the updated fit and the displayed call remains the original one.
 #'
 #' @method print RoBTT
 #' @param x A current [RoBTT()] fit.
@@ -156,14 +177,23 @@ print.RoBTT <- function(x, ...) {
 #' effect. Two unrestricted windows use the ordinary defaults.
 #'
 #' @inheritParams RoBTT
-#' @param models Include a table of individual models with their likelihoods,
+#' @param models Include a table of individual models with their likelihood families,
 #'   priors and prior probabilities. The null precedes the alternative, with
 #'   `nu` varying fastest, then `rho`, then `delta`. Student prior labels
 #'   refer to degrees of freedom minus two.
-#' @param silent Suppress printing the tables.
-#' @return A `summary.RoBTT` object, invisibly. Its `components` table shows
-#'   model counts and prior probabilities for each alternative. Set
-#'   `models = TRUE` to include the `models` table.
+#' @param silent Suppress printing the tables. Prior warnings still apply.
+#' @details Each model receives a prior probability proportional to the
+#' product of its three hypothesis weights. Use `NULL` to omit a hypothesis,
+#' keeping at least one per parameter. The check uses no observations and
+#' cannot assess exclusions, repeated values or compatibility with supplied
+#' summary statistics.
+#' @return A `summary.RoBTT` table set, invisibly. Its `components` table
+#'   reports `parameter`, `hypothesis`, the number of models declaring the
+#'   alternative (`n_models`) and their total prior probability (`prior_prob`).
+#'   All three rows appear, including zero counts. With `models = TRUE`,
+#'   `models` gives the model ID in `parameter`, the `family`, `prior_prob`
+#'   and prior labels for `mu`, `sigma2`, `delta`, `rho` and `nu`.
+#'   Labels are rounded and can coincide for distinct priors.
 #' @seealso [prior()], [prior_none()], [summary.RoBTT()].
 #' @examples
 #' check_setup(models = TRUE)
@@ -318,19 +348,25 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #'     probabilities, log marginal likelihood and Bayes factor. Student
 #'     prior labels describe `nu - 2`. Estimates and draws report `nu`.
 #'   * `"individual"` gives estimates of `delta`, `rho`, `nu`, `mu`, `sigma2`
-#'     and `pooled_sigma` in each model.
+#'     and `pooled_sigma` within each model, including fixed values and
+#'     models assigned zero weight by [update.RoBTT()].
 #'   * `"diagnostics"` reports bulk and tail effective sample sizes, R-hat,
-#'     Monte Carlo standard error and SD by model and nonfixed parameter.
+#'     Monte Carlo standard error of the mean and sample SD by model and
+#'     nonfixed parameter, including derived quantities.
 #'     Each row also reports divergences, transitions at the tree depth
 #'     limit, log marginal likelihood, maximum bridge Monte Carlo standard
 #'     error, minimum overlap and warnings for that model.
 #'
 #' @param conditional For `"ensemble"` only, add estimates for each parameter
 #'   conditional on its own alternative, even if the alternative fixes it.
-#' @param group_estimates Include both group means and SDs in `"ensemble"`
-#'   or `"individual"` summaries.
-#' @param probs Distinct quantile probabilities from 0 to 1. Set to `NULL` to
-#'   report only the mean, SD and median in estimate tables.
+#' @param group_estimates Include both population means and SDs before
+#'   truncation, in observation units. The `"ensemble"` table averages
+#'   across the full ensemble even with `conditional = TRUE`. For
+#'   `"individual"` the estimates belong to the respective model.
+#' @param probs Quantile probabilities from 0 to 1 with distinct labels
+#'   when formatted to 15 significant digits. The default gives a central
+#'   95% credible interval. Set to `NULL` to report only the mean, SD and
+#'   median in estimate tables.
 #' @param logBF Report natural logarithms of Bayes factors.
 #' @param BF01 Reverse the comparison to favor the null or the remaining
 #'   models, respectively.
@@ -338,29 +374,65 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' @param remove_spike_0 Leave labels for point priors at zero blank in
 #'   the `"models"` table. This does not remove any models.
 #' @param x A `summary.RoBTT` object.
-#' @param name,i Field name or extraction index. Use `call`, `problems`
-#'   or `removed` for the fitting call, recorded issues or exclusion counts.
+#' @param name,i Exact field or table name. A numeric index in `[[` selects
+#'   a table by position. Use `call`, `problems` or `removed` for the
+#'   original fitting call, issues by model or exclusion counts by group.
+#'   These fields are `NULL` for [check_setup()].
 #' @param row.names Optional row names for the combined data frame.
-#' @param optional Standard data frame argument passed to the table set method.
-#' @param ... `summary()` accepts no extra arguments. Extraction and coercion
-#'   pass further arguments to the underlying methods.
+#' @param optional Accepted for compatibility with `as.data.frame()`.
+#' @param ... `summary()` accepts no extra arguments. Use `[[` with a single
+#'   index to extract a table or field. The data frame method also accepts
+#'   `stringsAsFactors` for compatibility. Character columns remain character.
 #'
-#' @details Estimates use the full weighted posterior. Positive Normal
-#' model mass implies an infinite posterior mean for `nu`. Use
-#' `conditional = TRUE` with the default hypotheses for a Student-only
-#' estimate of `nu`.
+#' @details Ensemble estimates use all retained draws, with each model's
+#' posterior probability divided equally among its draws. Conditional
+#' estimates renormalize these probabilities separately for each alternative.
+#' The estimates include point masses. Positive Normal model mass implies
+#' an infinite posterior mean and undefined SD (`NaN`) for `nu`. Quantiles
+#' can also be infinite. With the default hypotheses, `conditional = TRUE`
+#' gives a Student-only estimate of `nu`. See [tt_samples()] for the scales
+#' of all ten quantities.
 #'
 #' An inclusion Bayes factor compares the declared alternative with the
 #' declared null. A model Bayes factor compares one model with all the
 #' others, preserving their relative prior weights. A comparison with
-#' zero prior probability on either side gives `NA`.
+#' zero prior probability on either side gives `NA`. In both comparisons
+#' `BF10` is the posterior odds divided by the prior odds for the first
+#' side against the second. The other possible column names are `BF01`,
+#' `log_BF10` and `log_BF01`.
 #'
-#' @return `summary()` returns a `summary.RoBTT` table set with full-precision
-#'   tables. Depending on `type`, extract `components` and `estimates`,
-#'   `models`, individual model tables by name, or `diagnostics`.
+#' @section Table columns:
+#' * `components` gives `parameter`, `hypothesis`, `n_models`, `prior_prob`,
+#'   `post_prob` and the Bayes factor. The count includes all fitted models
+#'   declaring the alternative, even those subsequently given zero weight.
+#'   The probabilities sum the corresponding model probabilities.
+#' * `models` adds `post_prob`, the natural log marginal likelihood (`logml`)
+#'   and the model Bayes factor to the model columns of [check_setup()].
+#'   The prior labels are rounded. Inspect `object$plan` for exact values.
+#' * Estimate tables give `parameter`, `Mean`, `SD`, `Median` and one
+#'   quantile column per requested probability in the supplied order,
+#'   for example `CI_0.025`. `SD` describes posterior uncertainty in
+#'   that parameter. A row for `sigma[1]` thus summarizes the population
+#'   SD of group one.
+#' * `diagnostics` gives `parameter`, `ESS`, `tail_ESS`, `R_hat`, `MCSE`
+#'   and `SD`. The model totals `divergences` and `at_max_depth`, `logml`,
+#'   the largest log marginal likelihood standard error (`max_mcse_logml`)
+#'   and smallest overlap (`min_overlap`) across bridge repetitions, and
+#'   `warnings` repeat on every row of that model.
+#' * Conditional, individual and diagnostic tables include `component`
+#'   to identify the alternative or model, for example `conditional/rho`,
+#'   `model/M1` or `diagnostics/M1`.
+#'
+#' @return `summary()` returns a `summary.RoBTT` object inheriting from
+#'   `bt_table_set`. Its `tables` list contains `bt_table` objects with
+#'   full-precision numeric results. Depending on `type`, extract `components`
+#'   and `estimates`, `models`, individual tables (`M1`, `M2`, etc.) or `diagnostics`.
 #'   The optional ensemble tables are `estimates_group` and
-#'   `estimates_conditional`. The extraction methods return the selected
-#'   field. `as.data.frame()` combines the tables in long form.
+#'   `estimates_conditional`. If no alternative has positive prior probability,
+#'   `components` and `estimates` have no rows and there is no conditional
+#'   table. The extraction methods return the selected field. `as.data.frame()`
+#'   stacks the tables, with `component` and `parameter` first and `NA` for
+#'   columns absent from a row's table.
 #' @seealso [print.summary.RoBTT()], [check_RoBTT()], [interpret()],
 #'   [tt_samples()], [diagnostics()].
 #' @examples
@@ -377,6 +449,7 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' )
 #' summary(fit)
 #' summary(fit, conditional = TRUE)
+#' summary(fit, group_estimates = TRUE)
 #' summary(fit, type = "models")
 #' summary(fit, type = "diagnostics")
 #' summary(fit, type = "individual")
@@ -467,8 +540,9 @@ as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) 
 
 #' Print a RoBTT summary
 #'
-#' Print the fitting call when available and the summary tables.
-#' Missing values print as dashes.
+#' Print the original fitting call when available, the summary tables
+#' and any notes about exclusions or sampling warnings. Missing values
+#' print as dashes. A table with no rows or notes is skipped.
 #'
 #' @method print summary.RoBTT
 #' @param x A result of [summary.RoBTT()] or [check_setup()].
@@ -507,7 +581,8 @@ print.summary.RoBTT <- function(x, digits = NULL, ...) {
 #'
 #' Issue each recorded message as a `RoBTT_check_warning` with the model
 #' number. Use `summary(fit, type = "diagnostics")` for the full table of
-#' parameter diagnostics.
+#' parameter diagnostics. This function reads the messages stored in
+#' the fit. Use [update.RoBTT()] to change the convergence checks.
 #'
 #' @param fit A current [RoBTT()] fit.
 #' @return A character vector of messages or `NULL` when there are none,
@@ -566,9 +641,18 @@ check_RoBTT <- function(fit) {
 #' @method interpret RoBTT
 #' @param object A current [RoBTT()] fit.
 #' @param ... No extra arguments are accepted.
-#' @details The text reports finite posterior means and central 95% credible
-#' intervals. When the model-averaged mean of `nu` is infinite, the text
-#' uses the conditional estimate if its mean is finite.
+#' @details The text reports inclusion Bayes factors and model-averaged
+#' posterior means with central 95% credible intervals. When the mean of
+#' `nu` is infinite, the text uses the estimate conditional on the declared
+#' `nu` alternative. It omits the estimate if that mean is also nonfinite.
+#' With the default hypotheses, evidence for outliers compares Student
+#' and Normal likelihoods. It does not identify individual outliers.
+#'
+#' The larger of the Bayes factor and its reciprocal determines the
+#' description of the evidence. Values above 10 give strong evidence,
+#' those above 3 through 10 give moderate evidence and smaller departures
+#' from one give weak evidence. A log Bayes factor numerically equal to
+#' zero gives no evidence in either direction.
 #' @return One character string. If the ensemble has no tested alternatives,
 #'   the string says so.
 #' @seealso [summary.RoBTT()].

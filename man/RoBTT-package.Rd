@@ -6,8 +6,10 @@
 \alias{RoBTT.package}
 \title{Robust Bayesian t-tests}
 \description{
-RoBTT averages independent two-group comparisons over hypotheses about
-mean differences, unequal variances and heavy tails. Use \code{\link[=check_setup]{check_setup()}}
+RoBTT compares two independent groups. It averages over models for
+mean differences, unequal variances and heavy tails using posterior
+model probabilities. The heavy-tailed models allow for outliers without
+classifying individual observations as outliers. Use \code{\link[=check_setup]{check_setup()}}
 to inspect the models, \code{\link[=RoBTT]{RoBTT()}} to fit them and \code{\link[=summary.RoBTT]{summary.RoBTT()}} to
 obtain inclusion Bayes factors and posterior estimates.
 }
@@ -17,7 +19,8 @@ See \insertCite{maier2022bayesian;textual}{RoBTT} and
 \code{vignette("Introduction_to_RoBTT", package = "RoBTT")}.
 For analyses with exclusion limits, see
 \code{vignette("Truncated_t_test", package = "RoBTT")}.
-Report issues at \url{https://github.com/FBartos/RoBTT/issues}.
+Visit \url{https://fbartos.github.io/RoBTT/} for package documentation or
+report issues at \url{https://github.com/FBartos/RoBTT/issues}.
 }
 
 \references{

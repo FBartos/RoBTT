@@ -23,11 +23,15 @@ between zero and one.}
 \item{max_treedepth}{Maximum tree depth for Stan, a positive integer.}
 
 \item{bridge_max_iter}{Maximum number of bridge iterations, a positive
-integer. Failure to converge stops the fit with \code{RoBTT_bridge_error}.}
+integer. If the bridge returns an unconverged result, the fit stops
+with \code{RoBTT_bridge_error}. Its \code{diagnostics} field gives the results
+by repetition.}
 
 \item{method}{Bridge proposal method, \code{"normal"} or Warp-III (\code{"warp3"}).}
 
-\item{repetitions}{Positive integer number of bridge proposal replicates.}
+\item{repetitions}{Positive integer number of bridge proposal replicates.
+They use the same posterior draws. The model's log marginal likelihood
+is the median of the replicate log marginal likelihoods.}
 
 \item{max_Rhat}{Maximum acceptable rank-based R-hat, at least one.}
 
@@ -42,8 +46,10 @@ Set the Stan and bridge sampling controls or the diagnostic thresholds
 for individual models in \code{\link[=RoBTT]{RoBTT()}} and \code{\link[=update.RoBTT]{update.RoBTT()}}.
 }
 \details{
-A missing R-hat or bulk ESS also triggers a warning when checks
-are enabled. Setting \code{convergence_checks = NULL} in \code{\link[=RoBTT]{RoBTT()}} disables
+The checks cover each nonfixed parameter, including derived
+group means and SDs and the pooled SD. A missing R-hat or bulk ESS
+also triggers a warning when checks are enabled. Setting
+\code{convergence_checks = NULL} in \code{\link[=RoBTT]{RoBTT()}} disables
 these checks. Divergences, transitions at the tree depth limit and
 sampling warnings are still recorded. Inspect them with \code{\link[=check_RoBTT]{check_RoBTT()}}.
 }

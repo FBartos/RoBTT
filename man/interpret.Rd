@@ -22,9 +22,18 @@ prior probability. For nonstandard comparisons the text refers to the
 declared hypotheses. A missing competing null is identified explicitly.
 }
 \details{
-The text reports finite posterior means and central 95\% credible
-intervals. When the model-averaged mean of \code{nu} is infinite, the text
-uses the conditional estimate if its mean is finite.
+The text reports inclusion Bayes factors and model-averaged
+posterior means with central 95\% credible intervals. When the mean of
+\code{nu} is infinite, the text uses the estimate conditional on the declared
+\code{nu} alternative. It omits the estimate if that mean is also nonfinite.
+With the default hypotheses, evidence for outliers compares Student
+and Normal likelihoods. It does not identify individual outliers.
+
+The larger of the Bayes factor and its reciprocal determines the
+description of the evidence. Values above 10 give strong evidence,
+those above 3 through 10 give moderate evidence and smaller departures
+from one give weak evidence. A log Bayes factor numerically equal to
+zero gives no evidence in either direction.
 }
 \seealso{
 \code{\link[=summary.RoBTT]{summary.RoBTT()}}.

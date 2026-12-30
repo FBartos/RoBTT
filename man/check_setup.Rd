@@ -55,29 +55,43 @@ mean in units of its own sample SD.
 }
 
 Distances require individual observations and positive sample SDs.
+The fit computes these limits once, before excluding observations.
+For a one-sided window, give \code{-Inf} or \code{Inf} as the unrestricted limit.
 Observations on the limits are retained. The fit drops observations
-outside the limits and warns with the counts. Supplied means and SDs
+outside the limits. The \code{counts} field of the \code{RoBTT_trimmed} warning
+gives the numbers removed from groups one and two. Supplied means and SDs
 must already describe retained data and be compatible with the limits.
 Any finite endpoint selects the truncated defaults. Windows from
 \code{-Inf} to \code{Inf} in both groups use the ordinary defaults.}
 
-\item{models}{Include a table of individual models with their likelihoods,
+\item{models}{Include a table of individual models with their likelihood families,
 priors and prior probabilities. The null precedes the alternative, with
 \code{nu} varying fastest, then \code{rho}, then \code{delta}. Student prior labels
 refer to degrees of freedom minus two.}
 
-\item{silent}{Suppress printing the tables.}
+\item{silent}{Suppress printing the tables. Prior warnings still apply.}
 }
 \value{
-A \code{summary.RoBTT} object, invisibly. Its \code{components} table shows
-model counts and prior probabilities for each alternative. Set
-\code{models = TRUE} to include the \code{models} table.
+A \code{summary.RoBTT} table set, invisibly. Its \code{components} table
+reports \code{parameter}, \code{hypothesis}, the number of models declaring the
+alternative (\code{n_models}) and their total prior probability (\code{prior_prob}).
+All three rows appear, including zero counts. With \code{models = TRUE},
+\code{models} gives the model ID in \code{parameter}, the \code{family}, \code{prior_prob}
+and prior labels for \code{mu}, \code{sigma2}, \code{delta}, \code{rho} and \code{nu}.
+Labels are rounded and can coincide for distinct priors.
 }
 \description{
 Check the hypotheses and prior model probabilities before fitting
 \code{\link[=RoBTT]{RoBTT()}}. A positive truncation distance selects the truncated defaults
 without computing sample-specific limits. A finite endpoint has the same
 effect. Two unrestricted windows use the ordinary defaults.
+}
+\details{
+Each model receives a prior probability proportional to the
+product of its three hypothesis weights. Use \code{NULL} to omit a hypothesis,
+keeping at least one per parameter. The check uses no observations and
+cannot assess exclusions, repeated values or compatibility with supplied
+summary statistics.
 }
 \examples{
 check_setup(models = TRUE)

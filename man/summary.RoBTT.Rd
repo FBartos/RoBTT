@@ -38,9 +38,11 @@ positive prior probability.
 probabilities, log marginal likelihood and Bayes factor. Student
 prior labels describe \code{nu - 2}. Estimates and draws report \code{nu}.
 \item \code{"individual"} gives estimates of \code{delta}, \code{rho}, \code{nu}, \code{mu}, \code{sigma2}
-and \code{pooled_sigma} in each model.
+and \code{pooled_sigma} within each model, including fixed values and
+models assigned zero weight by \code{\link[=update.RoBTT]{update.RoBTT()}}.
 \item \code{"diagnostics"} reports bulk and tail effective sample sizes, R-hat,
-Monte Carlo standard error and SD by model and nonfixed parameter.
+Monte Carlo standard error of the mean and sample SD by model and
+nonfixed parameter, including derived quantities.
 Each row also reports divergences, transitions at the tree depth
 limit, log marginal likelihood, maximum bridge Monte Carlo standard
 error, minimum overlap and warnings for that model.
@@ -49,11 +51,15 @@ error, minimum overlap and warnings for that model.
 \item{conditional}{For \code{"ensemble"} only, add estimates for each parameter
 conditional on its own alternative, even if the alternative fixes it.}
 
-\item{group_estimates}{Include both group means and SDs in \code{"ensemble"}
-or \code{"individual"} summaries.}
+\item{group_estimates}{Include both population means and SDs before
+truncation, in observation units. The \code{"ensemble"} table averages
+across the full ensemble even with \code{conditional = TRUE}. For
+\code{"individual"} the estimates belong to the respective model.}
 
-\item{probs}{Distinct quantile probabilities from 0 to 1. Set to \code{NULL} to
-report only the mean, SD and median in estimate tables.}
+\item{probs}{Quantile probabilities from 0 to 1 with distinct labels
+when formatted to 15 significant digits. The default gives a central
+95\% credible interval. Set to \code{NULL} to report only the mean, SD and
+median in estimate tables.}
 
 \item{logBF}{Report natural logarithms of Bayes factors.}
 
@@ -65,41 +71,81 @@ models, respectively.}
 \item{remove_spike_0}{Leave labels for point priors at zero blank in
 the \code{"models"} table. This does not remove any models.}
 
-\item{...}{\code{summary()} accepts no extra arguments. Extraction and coercion
-pass further arguments to the underlying methods.}
+\item{...}{\code{summary()} accepts no extra arguments. Use \code{[[} with a single
+index to extract a table or field. The data frame method also accepts
+\code{stringsAsFactors} for compatibility. Character columns remain character.}
 
 \item{x}{A \code{summary.RoBTT} object.}
 
-\item{name, i}{Field name or extraction index. Use \code{call}, \code{problems}
-or \code{removed} for the fitting call, recorded issues or exclusion counts.}
+\item{name, i}{Exact field or table name. A numeric index in \code{[[} selects
+a table by position. Use \code{call}, \code{problems} or \code{removed} for the
+original fitting call, issues by model or exclusion counts by group.
+These fields are \code{NULL} for \code{\link[=check_setup]{check_setup()}}.}
 
 \item{row.names}{Optional row names for the combined data frame.}
 
-\item{optional}{Standard data frame argument passed to the table set method.}
+\item{optional}{Accepted for compatibility with \code{as.data.frame()}.}
 }
 \value{
-\code{summary()} returns a \code{summary.RoBTT} table set with full-precision
-tables. Depending on \code{type}, extract \code{components} and \code{estimates},
-\code{models}, individual model tables by name, or \code{diagnostics}.
+\code{summary()} returns a \code{summary.RoBTT} object inheriting from
+\code{bt_table_set}. Its \code{tables} list contains \code{bt_table} objects with
+full-precision numeric results. Depending on \code{type}, extract \code{components}
+and \code{estimates}, \code{models}, individual tables (\code{M1}, \code{M2}, etc.) or \code{diagnostics}.
 The optional ensemble tables are \code{estimates_group} and
-\code{estimates_conditional}. The extraction methods return the selected
-field. \code{as.data.frame()} combines the tables in long form.
+\code{estimates_conditional}. If no alternative has positive prior probability,
+\code{components} and \code{estimates} have no rows and there is no conditional
+table. The extraction methods return the selected field. \code{as.data.frame()}
+stacks the tables, with \code{component} and \code{parameter} first and \code{NA} for
+columns absent from a row's table.
 }
 \description{
 Summarize evidence and posterior estimates across the ensemble or
 inspect individual models and their sampling diagnostics.
 }
 \details{
-Estimates use the full weighted posterior. Positive Normal
-model mass implies an infinite posterior mean for \code{nu}. Use
-\code{conditional = TRUE} with the default hypotheses for a Student-only
-estimate of \code{nu}.
+Ensemble estimates use all retained draws, with each model's
+posterior probability divided equally among its draws. Conditional
+estimates renormalize these probabilities separately for each alternative.
+The estimates include point masses. Positive Normal model mass implies
+an infinite posterior mean and undefined SD (\code{NaN}) for \code{nu}. Quantiles
+can also be infinite. With the default hypotheses, \code{conditional = TRUE}
+gives a Student-only estimate of \code{nu}. See \code{\link[=tt_samples]{tt_samples()}} for the scales
+of all ten quantities.
 
 An inclusion Bayes factor compares the declared alternative with the
 declared null. A model Bayes factor compares one model with all the
 others, preserving their relative prior weights. A comparison with
-zero prior probability on either side gives \code{NA}.
+zero prior probability on either side gives \code{NA}. In both comparisons
+\code{BF10} is the posterior odds divided by the prior odds for the first
+side against the second. The other possible column names are \code{BF01},
+\code{log_BF10} and \code{log_BF01}.
 }
+\section{Table columns}{
+
+\itemize{
+\item \code{components} gives \code{parameter}, \code{hypothesis}, \code{n_models}, \code{prior_prob},
+\code{post_prob} and the Bayes factor. The count includes all fitted models
+declaring the alternative, even those subsequently given zero weight.
+The probabilities sum the corresponding model probabilities.
+\item \code{models} adds \code{post_prob}, the natural log marginal likelihood (\code{logml})
+and the model Bayes factor to the model columns of \code{\link[=check_setup]{check_setup()}}.
+The prior labels are rounded. Inspect \code{object$plan} for exact values.
+\item Estimate tables give \code{parameter}, \code{Mean}, \code{SD}, \code{Median} and one
+quantile column per requested probability in the supplied order,
+for example \code{CI_0.025}. \code{SD} describes posterior uncertainty in
+that parameter. A row for \code{sigma[1]} thus summarizes the population
+SD of group one.
+\item \code{diagnostics} gives \code{parameter}, \code{ESS}, \code{tail_ESS}, \code{R_hat}, \code{MCSE}
+and \code{SD}. The model totals \code{divergences} and \code{at_max_depth}, \code{logml},
+the largest log marginal likelihood standard error (\code{max_mcse_logml})
+and smallest overlap (\code{min_overlap}) across bridge repetitions, and
+\code{warnings} repeat on every row of that model.
+\item Conditional, individual and diagnostic tables include \code{component}
+to identify the alternative or model, for example \code{conditional/rho},
+\code{model/M1} or \code{diagnostics/M1}.
+}
+}
+
 \examples{
 \dontrun{
 # A short illustrative fit treating the two columns as independent groups
@@ -114,6 +160,7 @@ fit <- RoBTT(
 )
 summary(fit)
 summary(fit, conditional = TRUE)
+summary(fit, group_estimates = TRUE)
 summary(fit, type = "models")
 summary(fit, type = "diagnostics")
 summary(fit, type = "individual")

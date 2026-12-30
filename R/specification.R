@@ -252,7 +252,7 @@ prior_none <- function(prior_weights = 1) {
 #'   (here `NULL`).
 #' @seealso [prior_none()], [check_setup()], [BayesTools::prior()],
 #'   [BayesTools::plot.bt_law()], [stats::Normal], [stats::Lognormal],
-#'   [stats::Cauchy], [stats::Beta], [stats::Exponential], [stats::Gamma].
+#'   [stats::Cauchy], [stats::Beta], [stats::Exponential], [stats::dgamma()].
 #' @examples
 #' # A Normal prior with mean one and SD one
 #' p1 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1))

@@ -24,7 +24,8 @@ previous settings.
 }
 \description{
 Read or set the limit on the number of models \code{\link[=RoBTT]{RoBTT()}} fits in
-parallel. The default limit is two.
+parallel. The default limit is two. The limit applies to models when
+\code{parallel = TRUE}. Each worker runs the chains of one model sequentially.
 }
 \examples{
 old <- RoBTT.options(max_cores = 1L)

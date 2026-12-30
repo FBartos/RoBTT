@@ -31,14 +31,19 @@ that trigger a full refit are supplied.}
 \item{prior_weights}{One finite, nonnegative weight per model in the
 order shown by \code{summary(object, type = "models")}. At least one must
 be positive. If named, use the model names in order. A weight change
-alone preserves posterior draws and marginal likelihoods.}
+alone preserves each model's posterior draws and marginal likelihood.
+The weights replace the previous model weights and are normalized to
+sum to one. A zero weight excludes the model from averaging but keeps
+it in the model table.}
 
 \item{chains, iter, warmup, thin, control}{As in \code{\link[=RoBTT]{RoBTT()}}. Supplying any
 non-\code{NULL} value refits \strong{all} models, even with \code{refit_failed = FALSE}.}
 
 \item{parallel, save, silent}{As in \code{\link[=RoBTT]{RoBTT()}}. Changing from \code{"min"} to
 \code{"all"} requires refitting every model to recover the bridge records.
-Supply a seed or sampling control to request that refit.}
+Supply a seed or sampling control to request that refit. Otherwise
+the upgrade raises \code{RoBTT_storage_error} unless an explicit
+\code{refit_failed = TRUE} retries every model.}
 
 \item{convergence_checks}{Thresholds from \code{\link[=set_convergence_checks]{set_convergence_checks()}}.
 Explicit \code{NULL} disables the additional checks. Set \code{refit_failed = FALSE}
@@ -51,7 +56,9 @@ also refits all models, drawing a seed from the session RNG.}
 fitting sequentially.}
 }
 \value{
-A new \code{RoBTT} fit. The original object is unchanged.
+A new \code{RoBTT} fit. The original object is unchanged. The new
+fit retains the original call. Read its \code{settings} and \code{prior_weight}
+fields for the values in effect after the update.
 }
 \description{
 Change model weights, check convergence again, retry models with warnings
@@ -62,5 +69,5 @@ Omitted settings are inherited. A retry of a seeded fit advances
 the Stan and bridge streams of each retried model deterministically.
 }
 \seealso{
-\code{\link[=RoBTT]{RoBTT()}}, \code{\link[=summary.RoBTT]{summary.RoBTT()}}, \code{\link[=check_RoBTT]{check_RoBTT()}}, \code{\link[=check_setup]{check_setup()}}.
+\code{\link[=RoBTT]{RoBTT()}}, \code{\link[=prior]{prior()}}, \code{\link[=summary.RoBTT]{summary.RoBTT()}}, \code{\link[=check_RoBTT]{check_RoBTT()}}, \code{\link[=check_setup]{check_setup()}}.
 }

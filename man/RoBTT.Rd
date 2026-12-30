@@ -60,8 +60,11 @@ mean in units of its own sample SD.
 }
 
 Distances require individual observations and positive sample SDs.
+The fit computes these limits once, before excluding observations.
+For a one-sided window, give \code{-Inf} or \code{Inf} as the unrestricted limit.
 Observations on the limits are retained. The fit drops observations
-outside the limits and warns with the counts. Supplied means and SDs
+outside the limits. The \code{counts} field of the \code{RoBTT_trimmed} warning
+gives the numbers removed from groups one and two. Supplied means and SDs
 must already describe retained data and be compatible with the limits.
 Any finite endpoint selects the truncated defaults. Windows from
 \code{-Inf} to \code{Inf} in both groups use the ordinary defaults.}
@@ -122,9 +125,12 @@ fitting sequentially.}
 }
 \value{
 A locked \code{RoBTT} environment containing the call, retained data
-or summaries, model specifications, weights, log marginal likelihoods,
-settings, diagnostics and joint posterior draws. Invalid inputs can raise
-\code{RoBTT_input_error}. A \code{RoBTT_diagnostic} warning carries model-specific
+or summaries (\code{observations}), model specifications (\code{plan}), normalized
+\code{prior_weight} and \code{posterior_weight}, log marginal likelihoods (\code{logml}),
+\code{settings}, recorded \code{problems}, per-model \code{storage} and the joint posterior
+\code{population}. Use \code{\link[=tt_samples]{tt_samples()}} to extract draws. Invalid inputs can raise
+\code{RoBTT_input_error}. A failed or incomplete Stan fit can raise
+\code{RoBTT_stan_error}. A \code{RoBTT_diagnostic} warning carries model-specific
 details in its \code{issues} field. Inspect \code{\link[=check_RoBTT]{check_RoBTT()}} before interpreting
 a fit with warnings.
 }
@@ -145,10 +151,21 @@ with infinite reported degrees of freedom. With the default nulls,
 \code{prior_rho = NULL} imposes equal variances and \code{prior_nu = NULL} fits
 only Normal models.
 
+By default there are eight models without truncation and four with
+truncation. Each model's prior probability is proportional to the product
+of the three hypothesis weights. Its posterior probability is proportional
+to this prior probability times its marginal likelihood. The ensemble
+includes models with sampling warnings.
+
+The group means and SDs describe the populations before truncation.
+The likelihood conditions on observing each retained value inside its
+group's window. It does not model the number of excluded observations.
 For reference variance \eqn{v}, the group variances are \eqn{v/(2\rho)}
 and \eqn{v/[2(1-\rho)]}. Their average weighted by retained sample sizes
 is the squared pooled SD. The Student likelihood and its truncation
 probabilities use each group SD multiplied by \eqn{\sqrt{(\nu-2)/\nu}}.
+Both groups share the same degrees of freedom. The midpoint and group
+means and SDs are in observation units, and \code{sigma2} is in squared units.
 The default improper priors share the same arbitrary constants across
 models. Compare their log marginal likelihoods only within the same fit.
 }

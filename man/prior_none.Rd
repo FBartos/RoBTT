@@ -7,12 +7,13 @@
 prior_none(prior_weights = 1)
 }
 \arguments{
-\item{prior_weights}{Positive relative weight for this hypothesis.
+\item{prior_weights}{Positive finite relative weight for this hypothesis.
 \code{\link[=RoBTT]{RoBTT()}} multiplies the weights for \code{delta}, \code{rho} and \code{nu} in each
-model and normalizes across models.}
+model and normalizes across models. Weights on the common priors
+for \code{mu} and \code{sigma2} do not enter this calculation.}
 }
 \value{
-A \code{RoBTT_absent} marker containing the weight. \code{\link[=RoBTT]{RoBTT()}} and
+A list of class \code{RoBTT_absent} with one field, \code{weight}. \code{\link[=RoBTT]{RoBTT()}} and
 \code{\link[=check_setup]{check_setup()}} interpret the marker according to the parameter.
 }
 \description{

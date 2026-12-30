@@ -23,29 +23,40 @@ and \code{pooled_sigma}. The group means and SDs are \code{"mu[1]"}, \code{"mu[2
 
 \item{event}{A declared alternative (\code{"delta"}, \code{"rho"} or \code{"nu"}) or
 sampling family (\code{"normal"} or \code{"student"}). The default uses the full
-ensemble. An alternative can include a point mass.}
+ensemble. An alternative can include a point mass. For example,
+\code{"nu"} selects the declared alternative for tail behavior, whereas
+\code{"student"} selects every Student model in either hypothesis role.
+A declared event with zero mass raises \code{bt_empty_event}.}
 
 \item{n}{Positive integer number of rows to resample. For \code{tt_samples()},
 \code{NULL} returns the complete weighted population after any conditioning.}
 
 \item{seed}{Optional nonnegative integer for resampling or prediction.
-Supply \code{n} when setting a seed in \code{tt_samples()}.}
+Supply \code{n} when setting a seed in \code{tt_samples()}. A supplied seed
+leaves the session's random number state unchanged.}
 
 \item{...}{No extra arguments are accepted. Name the prediction arguments.}
 
 \item{type}{\code{"response"} generates one new observation per group and row
 from the fitted Normal or Student distribution, conditional on retention
-within each group's truncation window. \code{"parameters"} returns the joint
-draws of both group means, both group SDs and \code{nu} used for prediction.}
+within each group's truncation window. The two observations are
+independent given the shared posterior row. \code{"parameters"} returns the
+joint draws of both population means and SDs before truncation and
+the degrees of freedom used for prediction.}
 }
 \value{
 \code{tt_samples()} returns a \code{bt_samples} object. Use \code{as.matrix()}
 to extract its values. \code{coef()} returns a named numeric vector of
-posterior means for \code{delta} and \code{rho}.
+posterior means for \code{delta} and \code{rho}, including fixed values.
 
-\code{predict()} returns a numeric matrix with columns \code{x1} and \code{x2}
-and row information in the \code{source} attribute, or a resampled \code{bt_samples}
-object for \code{type = "parameters"}.
+For \code{type = "response"}, \code{predict()} returns an \code{n}-row numeric
+matrix in observation units with columns \code{x1} and \code{x2}. Its \code{source}
+attribute is the row information from \code{\link[BayesTools:samples]{BayesTools::bt_sample_info()}}.
+For \code{type = "parameters"} it returns a resampled \code{bt_samples} object
+with columns \code{mu[1]}, \code{mu[2]}, \code{sigma[1]}, \code{sigma[2]} and \code{nu}, in that
+order. Use the same \code{n}, \code{event} and non-\code{NULL} seed to recover the
+rows behind a response prediction. An unresolved window or a simulated
+value outside the window raises \code{RoBTT_numerical_error}.
 }
 \description{
 Select weighted draws from a \code{\link[=RoBTT]{RoBTT()}} fit or resample whole rows.
@@ -53,10 +64,26 @@ Both groups and all selected quantities in a row come from the same
 model, chain and iteration. \code{coef()} computes model-averaged means.
 }
 \details{
-Use \code{\link[BayesTools:samples]{BayesTools::bt_sample_info()}} to retrieve row origins and
-log weights. If model weights are below the numerical resolution of a
-resample, resampling warns and uses the representable masses. Use the
-full population for weighted inference. Normal models report \code{nu = Inf}.
+The means and SDs describe the populations before truncation.
+The pooled SD uses retained sample sizes to weight the group variances.
+\code{delta} is the group-two minus group-one mean difference in pooled SDs,
+\code{rho} is group one's fraction of total precision and \code{nu} is the actual
+degrees of freedom. Normal models report \code{nu = Inf}.
+
+Each selected model's posterior probability, renormalized over the
+selection, is shared equally among its retained draws. Use the full
+population and its weights for inference. With \code{n} specified, rows are
+sampled with replacement using those probabilities and the returned
+rows have equal weight. If exponentiating a row's log weight gives zero,
+resampling warns with \code{BayesTools_sampling_resolution} and uses the
+representable masses.
+
+\code{\link[BayesTools:samples]{BayesTools::bt_sample_info()}} gives the \code{model} number, \code{chain},
+\code{iteration}, row index within the model (\code{source}), output row number
+(\code{occurrence}) and normalized \code{log_weight}. Its \code{log_event_mass} and
+\code{log_model_mass} attributes give the log probability of the event and
+the conditional model log probabilities before resampling. The other
+attributes are \code{generation} and \code{resampled}.
 }
 \seealso{
 \code{\link[=summary.RoBTT]{summary.RoBTT()}}, \code{\link[=prepare_tt_plot]{prepare_tt_plot()}}.

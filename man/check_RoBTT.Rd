@@ -16,7 +16,8 @@ returned invisibly.
 \description{
 Issue each recorded message as a \code{RoBTT_check_warning} with the model
 number. Use \code{summary(fit, type = "diagnostics")} for the full table of
-parameter diagnostics.
+parameter diagnostics. This function reads the messages stored in
+the fit. Use \code{\link[=update.RoBTT]{update.RoBTT()}} to change the convergence checks.
 }
 \seealso{
 \code{\link[=diagnostics]{diagnostics()}}, \code{\link[=set_convergence_checks]{set_convergence_checks()}}, \code{\link[=update.RoBTT]{update.RoBTT()}}.

@@ -18,6 +18,7 @@
 \code{x}, invisibly.
 }
 \description{
-Print the fitting call when available and the summary tables.
-Missing values print as dashes.
+Print the original fitting call when available, the summary tables
+and any notes about exclusions or sampling warnings. Missing values
+print as dashes. A table with no rows or notes is skipped.
 }

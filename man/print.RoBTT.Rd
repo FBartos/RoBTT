@@ -15,8 +15,9 @@
 \code{x}, invisibly.
 }
 \description{
-Display the fitting call and model-averaged posterior means of
-\code{delta} and \code{rho}.
+Display the original fitting call and model-averaged posterior means
+of \code{delta} and \code{rho}. After \code{\link[=update.RoBTT]{update.RoBTT()}} the coefficients reflect
+the updated fit and the displayed call remains the original one.
 }
 \seealso{
 \code{\link[=coef.RoBTT]{coef.RoBTT()}}, \code{\link[=summary.RoBTT]{summary.RoBTT()}}.

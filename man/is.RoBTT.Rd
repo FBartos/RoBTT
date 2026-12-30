@@ -15,5 +15,6 @@ A single logical value. Methods that require a current fit raise
 \code{\link[=RoBTT]{RoBTT()}} in that case.
 }
 \description{
-Check the class, locked environment and schema version of a fit.
+Test whether \code{x} inherits from \code{RoBTT}, is a locked environment and has
+schema version 2. This does not inspect the chains or check convergence.
 }

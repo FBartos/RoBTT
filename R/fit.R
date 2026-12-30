@@ -70,9 +70,13 @@ RoBTT.options <- function(...) {
 #'   between zero and one.
 #' @param max_treedepth Maximum tree depth for Stan, a positive integer.
 #' @param bridge_max_iter Maximum number of bridge iterations, a positive
-#'   integer. Failure to converge stops the fit with `RoBTT_bridge_error`.
+#'   integer. If the bridge returns an unconverged result, the fit stops
+#'   with `RoBTT_bridge_error`. Its `diagnostics` field gives the results
+#'   by repetition.
 #' @param method Bridge proposal method, `"normal"` or Warp-III (`"warp3"`).
 #' @param repetitions Positive integer number of bridge proposal replicates.
+#'   They use the same posterior draws. The model's log marginal likelihood
+#'   is the median of the replicate log marginal likelihoods.
 #' @param max_Rhat Maximum acceptable rank-based R-hat, at least one.
 #' @param min_ESS Minimum acceptable bulk effective sample size, at least zero.
 #'
@@ -80,8 +84,8 @@ RoBTT.options <- function(...) {
 #'   to `control` and that of `set_convergence_checks()` to `convergence_checks`.
 #' @details The checks cover each nonfixed parameter, including derived
 #' group means and SDs and the pooled SD. A missing R-hat or bulk ESS
-#' also triggers a warning when checks
-#' are enabled. Setting `convergence_checks = NULL` in [RoBTT()] disables
+#' also triggers a warning when checks are enabled. Setting
+#' `convergence_checks = NULL` in [RoBTT()] disables
 #' these checks. Divergences, transitions at the tree depth limit and
 #' sampling warnings are still recorded. Inspect them with [check_RoBTT()].
 set_control <- function(adapt_delta=.80, max_treedepth=15, bridge_max_iter=1000,
