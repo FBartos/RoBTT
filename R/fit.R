@@ -1,13 +1,51 @@
 # Fit control and execution. Sampler and bridge seeds are separate even
 # for one model, and are attached to model IDs before parallel dispatch.
+#' Robust Bayesian t-tests
+#'
+#' RoBTT averages independent two-group comparisons over hypotheses about
+#' mean differences, unequal variances and heavy tails. Use [check_setup()]
+#' to inspect the models, [RoBTT()] to fit them and [summary.RoBTT()] to
+#' obtain inclusion Bayes factors and posterior estimates.
+#'
+#' @name RoBTT-package
+#' @aliases NULL RoBTT-package RoBTT_package RoBTT.package
+#' @docType package
+#' @keywords package
+#' @author František Bartoš \email{f.bartos96@@gmail.com}
+#' @section User guide:
+#' See \insertCite{maier2022bayesian;textual}{RoBTT} and
+#' `vignette("Introduction_to_RoBTT", package = "RoBTT")`.
+#' For analyses with exclusion limits, see
+#' `vignette("Truncated_t_test", package = "RoBTT")`.
+#' Report issues at <https://github.com/FBartos/RoBTT/issues>.
+#' @references \insertAllCited{}
 .options <- new.env(parent=emptyenv())
 .options$max_cores <- 2L
 
+#' Options for RoBTT
+#'
+#' Read or set the limit on the number of models [RoBTT()] fits in
+#' parallel. The default limit is two.
+#'
+#' @name RoBTT_options
+#' @aliases RoBTT_options
+#' @param name Name of the option to read. Currently only `"max_cores"`.
+#' @param ... Supply `max_cores` as a positive integer to change the limit.
+#'   Omit it to inspect the current settings.
+#' @return `RoBTT.get_option()` returns the integer limit.
+#'   `RoBTT.options()` returns a named list of current settings when called
+#'   without arguments. When setting an option it invisibly returns the
+#'   previous settings.
+#' @examples
+#' old <- RoBTT.options(max_cores = 1L)
+#' RoBTT.get_option("max_cores")
+#' RoBTT.options(max_cores = old$max_cores)
 RoBTT.get_option <- function(name) {
   .choice(name, "max_cores", "name")
   .options[[name]]
 }
 
+#' @rdname RoBTT_options
 RoBTT.options <- function(...) {
   input <- list(...)
   current <- list(max_cores=.options$max_cores)
@@ -17,6 +55,29 @@ RoBTT.options <- function(...) {
   invisible(current)
 }
 
+#' Sampling controls and convergence checks
+#'
+#' Set the Stan and bridge sampling controls or the diagnostic thresholds
+#' for individual models in [RoBTT()] and [update.RoBTT()].
+#'
+#' @name RoBTT_control
+#' @aliases RoBTT_control
+#' @param adapt_delta Target acceptance probability for Stan, strictly
+#'   between zero and one.
+#' @param max_treedepth Maximum tree depth for Stan, a positive integer.
+#' @param bridge_max_iter Maximum number of bridge iterations, a positive
+#'   integer. Failure to converge stops the fit with `RoBTT_bridge_error`.
+#' @param method Bridge proposal method, `"normal"` or Warp-III (`"warp3"`).
+#' @param repetitions Positive integer number of bridge proposal replicates.
+#' @param max_Rhat Maximum acceptable rank-based R-hat, at least one.
+#' @param min_ESS Minimum acceptable bulk effective sample size, at least zero.
+#'
+#' @return Each function returns a named list. Pass the result of `set_control()`
+#'   to `control` and that of `set_convergence_checks()` to `convergence_checks`.
+#' @details A missing R-hat or bulk ESS also triggers a warning when checks
+#' are enabled. Setting `convergence_checks = NULL` in [RoBTT()] disables
+#' these checks. Divergences, transitions at the tree depth limit and
+#' sampling warnings are still recorded. Inspect them with [check_RoBTT()].
 set_control <- function(adapt_delta=.80, max_treedepth=15, bridge_max_iter=1000,
                         method="normal", repetitions=1L) {
   delta <- .number(adapt_delta,"adapt_delta",0,1)
@@ -28,6 +89,7 @@ set_control <- function(adapt_delta=.80, max_treedepth=15, bridge_max_iter=1000,
        repetitions=.number(repetitions,"repetitions",1,integer=TRUE))
 }
 
+#' @rdname RoBTT_control
 set_convergence_checks <- function(max_Rhat=1.05, min_ESS=500) {
   list(max_Rhat=.number(max_Rhat,"max_Rhat",1), min_ESS=.number(min_ESS,"min_ESS",0))
 }
@@ -125,6 +187,14 @@ environment(.load_worker) <- baseenv()
   parallel::parLapply(cl,jobs,.sample_candidate,obs=obs,settings=settings)
 }
 
+#' Test for a current RoBTT fit
+#'
+#' Check the class, locked environment and schema version of a fit.
+#'
+#' @param x Object to test.
+#' @return A single logical value. Methods that require a current fit raise
+#'   `RoBTT_refit_required` for incompatible objects. Refit the data with
+#'   [RoBTT()] in that case.
 is.RoBTT <- function(x) {
   inherits(x,"RoBTT") && is.environment(x) && environmentIsLocked(x) && identical(x$schema,2L)
 }
@@ -226,6 +296,137 @@ is.RoBTT <- function(x) {
   invisible(NULL)
 }
 
+#' Fit a robust Bayesian t-test
+#'
+#' Fit a Bayesian model-averaged t-test for two independent groups.
+#' [RoBTT()] fits each combination of hypotheses about the standardized
+#' mean difference, precision allocation and tail distribution in Stan.
+#' BayesTools estimates marginal likelihoods by bridge sampling on the
+#' unconstrained Stan coordinates.
+#'
+#' @param x1,x2 Nonempty numeric vectors of finite observations in groups one
+#'   and two. Supply both vectors or all six summary statistics.
+#' @param mean1,mean2 Sample means of the retained observations in each group.
+#'   Summary statistics require Normal models. With the default null, set
+#'   `prior_nu = NULL`.
+#' @param sd1,sd2 Sample standard deviations of the retained observations.
+#'   Supply zero or `NA` for a group of size one.
+#' @param N1,N2 Positive integer sample sizes after any exclusions.
+#' @param truncation Use `NULL` for the ordinary likelihood. To condition on
+#'   retention, supply a named list in one of these forms:
+#'
+#'   * `x` gives two increasing limits common to both groups.
+#'   * `x1` and `x2` give separate pairs of increasing limits.
+#'   * `sigma` gives a positive distance on each side of the combined
+#'     sample mean, in units of the combined sample SD.
+#'   * `sigma1` and `sigma2` give positive distances from each group's
+#'     mean in units of its own sample SD.
+#'
+#'   Distances require individual observations and positive sample SDs.
+#'   Observations on the limits are retained. The fit drops observations
+#'   outside the limits and warns with the counts. Supplied means and SDs
+#'   must already describe retained data and be compatible with the limits.
+#'   Any finite endpoint selects the truncated defaults. Windows from
+#'   `-Inf` to `Inf` in both groups use the ordinary defaults.
+#' @param prior_delta Alternative [prior()] for the mean in group two minus
+#'   that in group one, divided by the pooled population SD. The default
+#'   is a Cauchy centered at zero with scale \eqn{1/\sqrt{2}}.
+#' @param prior_rho Alternative prior for group one's share of the total
+#'   precision. The default is uniform on the open unit interval.
+#' @param prior_nu Alternative prior for Student degrees of freedom **minus
+#'   two**. The default is exponential with rate one. With truncation the
+#'   alternative is omitted unless supplied explicitly.
+#' @param prior_delta_null,prior_rho_null,prior_nu_null Null priors for the
+#'   same quantities. Defaults specify zero effect, equal variances and
+#'   the Normal likelihood ([prior_none()]), respectively.
+#' @param prior_mu Continuous prior for the midpoint of the two population
+#'   means. The default is flat without truncation and standard Cauchy
+#'   with truncation.
+#' @param prior_sigma2 Continuous prior for the positive reference variance.
+#'   The default density is proportional to the reciprocal of the variance
+#'   without truncation. With truncation the default is exponential with
+#'   rate one.
+#' @param chains Positive integer number of Stan chains per model.
+#' @param iter Total iterations per chain, including warm-up. Require
+#'   `(iter - warmup) / thin >= 12`. Use longer chains for inference.
+#' @param warmup Positive integer number of warm-up iterations per chain.
+#' @param thin Positive integer thinning interval.
+#' @param parallel Fit models in separate R processes, each using one Stan
+#'   core. [RoBTT.options()] sets the maximum number of workers.
+#' @param control Sampling and bridge settings from [set_control()].
+#' @param convergence_checks Thresholds from [set_convergence_checks()] or
+#'   `NULL` to skip R-hat and bulk ESS checks. Stan warnings remain available.
+#' @param save `"all"` keeps the component posteriors, diagnostics, unconstrained
+#'   coordinates and bridge records. `"min"` drops the coordinates and detailed
+#'   bridge records. Both retain the joint posterior without an executable pointer.
+#' @param seed Optional nonnegative integer for the separate Stan and bridge
+#'   streams of each model. By default the session RNG supplies the initial seed.
+#' @param silent Suppress Stan progress and messages and request quiet bridge
+#'   sampling. Diagnostic warnings still apply.
+#' @param ... Optional logical `is_JASP` to request progress callbacks when
+#'   fitting sequentially.
+#'
+#' @details
+#' Use [check_setup()] to inspect the ensemble. Supply one prior for each
+#' hypothesis or `NULL` to omit it. Keep at least one hypothesis per parameter.
+#' Null and alternative refer to the roles of the priors. Either can be
+#' continuous or fixed. For example, `prior_nu = prior("point", list(3))`
+#' sets five degrees of freedom. [prior_none()] specifies a Normal model
+#' with infinite reported degrees of freedom. With the default nulls,
+#' `prior_rho = NULL` imposes equal variances and `prior_nu = NULL` fits
+#' only Normal models.
+#'
+#' For reference variance \eqn{v}, the group variances are \eqn{v/(2\rho)}
+#' and \eqn{v/[2(1-\rho)]}. Their average weighted by retained sample sizes
+#' is the squared pooled SD. The Student likelihood and its truncation
+#' probabilities use each group SD multiplied by \eqn{\sqrt{(\nu-2)/\nu}}.
+#' The default improper priors share the same arbitrary constants across
+#' models. Compare their log marginal likelihoods only within the same fit.
+#'
+#' @section Repeated values:
+#' At least one group must have variation. The other may have just one
+#' observation. When all \eqn{n} values of a group coincide, its likelihood
+#' can grow without bound as its SD approaches zero. For unequal variances
+#' under the default untruncated Normal model priors, at most two such
+#' observations are allowed. More require sufficient prior restriction near
+#' zero SD, for example a positive lower bound on `prior_sigma2`. A group
+#' constant at a truncation limit is always refused. A group constant at an
+#' endpoint of `prior_mu` where its density is unbounded is refused except
+#' in Normal models with fixed `rho`.
+#'
+#' Student models also require that at most two-thirds of the retained
+#' observations in each group of size two or more share a value. Equality
+#' at two-thirds is refused if the other group consists of one observation
+#' with that value. These checks guard against improper posteriors as the
+#' degrees of freedom approach two.
+#'
+#' @return A locked `RoBTT` environment containing the call, retained data
+#'   or summaries, model specifications, weights, log marginal likelihoods,
+#'   settings, diagnostics and joint posterior draws. Invalid inputs can raise
+#'   `RoBTT_input_error`. A `RoBTT_diagnostic` warning carries model-specific
+#'   details in its `issues` field. Inspect [check_RoBTT()] before interpreting
+#'   a fit with warnings.
+#' @references
+#' For model averaging see \insertCite{maier2022bayesian;textual}{RoBTT}.
+#' For the truncated likelihood see \insertCite{godmann2024how;textual}{RoBTT}.
+#'
+#' \insertAllCited{}
+#' @seealso [RoBTT-package] for vignettes, [summary.RoBTT()], [print.RoBTT()],
+#'   [plot.RoBTT()], [tt_samples()], [prepare_tt_plot()], [update.RoBTT()].
+#' @examples
+#' \dontrun{
+#' # A short illustrative fit treating the two columns as independent groups
+#' data("fertilization", package = "RoBTT")
+#' fit <- RoBTT(
+#'   x1 = fertilization$Self,
+#'   x2 = fertilization$Crossed,
+#'   prior_delta = prior("cauchy", list(0, 1 / sqrt(2))),
+#'   prior_rho = prior("beta", list(3, 3)),
+#'   seed = 1, chains = 1, warmup = 1000, iter = 2000,
+#'   control = set_control(adapt_delta = 0.95)
+#' )
+#' summary(fit)
+#' }
 RoBTT <- function(x1=NULL, x2=NULL,
                   mean1=NULL, mean2=NULL, sd1=NULL, sd2=NULL, N1=NULL, N2=NULL,
                   truncation=NULL,
@@ -255,6 +456,35 @@ RoBTT <- function(x1=NULL, x2=NULL,
   .assemble(match.call(), obs, plan, .weights(plan), results, settings)
 }
 
+#' Update a fitted RoBTT ensemble
+#'
+#' Change model weights, check convergence again, retry models with warnings
+#' or refit the ensemble.
+#'
+#' @param object A current [RoBTT()] fit.
+#' @param refit_failed Retry models with warnings under the requested
+#'   convergence checks. This applies when no model weights or settings
+#'   that trigger a full refit are supplied.
+#' @param prior_weights One finite, nonnegative weight per model in the
+#'   order shown by `summary(object, type = "models")`. At least one must
+#'   be positive. If named, use the model names in order. A weight change
+#'   alone preserves posterior draws and marginal likelihoods.
+#' @param chains,iter,warmup,thin,control As in [RoBTT()]. Supplying any
+#'   non-`NULL` value refits **all** models, even with `refit_failed = FALSE`.
+#' @param seed A nonnegative integer for a full refit. Explicit `seed = NULL`
+#'   also refits all models, drawing a seed from the session RNG.
+#' @param parallel,save,silent As in [RoBTT()]. Changing from `"min"` to
+#'   `"all"` requires refitting every model to recover the bridge records.
+#'   Supply a seed or sampling control to request that refit.
+#' @param convergence_checks Thresholds from [set_convergence_checks()].
+#'   Explicit `NULL` disables the additional checks. Set `refit_failed = FALSE`
+#'   to reassess warnings without retrying models.
+#' @inheritParams RoBTT
+#'
+#' @details Omitted settings are inherited. A retry of a seeded fit advances
+#' the Stan and bridge streams of each retried model deterministically.
+#' @return A new `RoBTT` fit. The original object is unchanged.
+#' @seealso [RoBTT()], [summary.RoBTT()], [check_RoBTT()], [check_setup()].
 update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=NULL,
                          iter=NULL, warmup=NULL, thin=NULL, parallel=NULL, control=NULL,
                          convergence_checks=NULL, save=NULL, seed=NULL, silent=NULL, ...) {
