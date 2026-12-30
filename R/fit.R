@@ -167,29 +167,31 @@ is.RoBTT <- function(x) {
 # The SD of a group of n equal observations can approach zero while that of the
 # other group cannot. The share e of the other group in the precision and the
 # reference variance then approach zero together. Integrated over the mean, the
-# likelihood is e^(-(n - m) / 2), where the prior mass of the mean within a
-# distance d of the observations is d^m. It is d, unless their value is an end
-# of 'prior_mu' with an unbounded density. The prior mass of the variances is
+# likelihood is at most e^(-(n - 1) / 2). The prior mass of the variances is
 # e^(r + s), with r from 'prior_rho' and s from 'prior_sigma2', which is zero
-# for the inverse variance.
+# for the inverse variance. The bound does not hold if the value is an end of
+# 'prior_mu' with an unbounded density, which is refused, as the SD can also
+# approach zero with the degrees of freedom of a Student model.
 .check_equal_groups <- function(obs, plan) {
   end_order <- function(law, side) BayesTools::bt_law_end_asymp(law, side)$order
   for (g in which(obs$ss <= 0)) {
     for (model in plan) {
       law <- model$laws$rho
-      if (law$distribution == "point") next
+      if (law$distribution == "point" && model$family == "normal") next
+      location <- model$laws$mu
+      at_end <- c("lower", "upper")[c(location$lower, location$upper) == obs$average[g]]
+      if (any(vapply(at_end, end_order, 0, law = location) < 1)) {
+        .tt_error(sprintf("The observations in group %d equal an end of 'prior_mu' with an unbounded density, so that the posterior can be improper. Use another 'prior_mu'.", g))
+      }
+      if (law$distribution == "point" || obs$N[g] == 1) next
       side <- c("upper", "lower")[g]
       if (law[[side]] != c(1, 0)[g]) next
       variance <- model$laws$sigma2
       order <- end_order(law, side) + if (inherits(variance, "RoBTT_reference")) 0 else
         if (variance$lower > 0) Inf else end_order(variance, "lower")
-      location <- model$laws$mu
-      at_end <- c("lower", "upper")[c(location$lower, location$upper) == obs$average[g]]
-      mean_order <- min(1, vapply(at_end, end_order, 0, law = location))
-      if (order > (obs$N[g] - mean_order) / 2) next
+      if (order > (obs$N[g] - 1) / 2) next
       .tt_error(paste(
-        if (obs$N[g] == 1) sprintf("The posterior is improper, because group %d has a single observation at an end of 'prior_mu' with an unbounded density.", g) else
-          sprintf("The posterior is improper, because the %d retained observations in group %d are equal and the priors allow an SD near zero.", obs$N[g], g),
+        sprintf("The posterior can be improper, because the %d retained observations in group %d are equal and the priors allow an SD near zero.", obs$N[g], g),
         "Set 'prior_rho = NULL' to fit models with equal variances only, or use a 'prior_sigma2' with a positive lower limit."
       ))
     }

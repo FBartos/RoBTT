@@ -290,12 +290,14 @@ test_that("single and equal observations have the evidence of direct integration
   ratio <- vapply(c(1e-5, 1e-6), evidence, 0, law = prior("exponential", list(1)))
   expect_equal(ratio[1L], ratio[2L], tolerance = .01)
 
-  # An unbounded density of the mean at the equal value adds to the likelihood.
+  # An unbounded density of the mean at the equal value can add to the likelihood.
   root <- prior("gamma", list(.5, 1))
-  expect_error(.check_equal_groups(equal(2, 0), priors(prior("beta", list(.6, 1)), mu = root)), "2 retained", class = "RoBTT_input_error")
-  expect_error(.check_equal_groups(equal(1, 0), priors(prior("beta", list(.2, .2)), mu = root)), "single observation", class = "RoBTT_input_error")
+  expect_error(.check_equal_groups(equal(2, 0), priors(prior("beta", list(.6, 1)), mu = root)), "end of 'prior_mu'", class = "RoBTT_input_error")
+  expect_error(.check_equal_groups(equal(1, 0), priors(prior("beta", list(.2, .2)), mu = root)), "end of 'prior_mu'", class = "RoBTT_input_error")
   expect_silent(.check_equal_groups(equal(2, 1), priors(prior("beta", list(.6, 1)), mu = root)))
-  expect_silent(.check_equal_groups(equal(1, 0), priors(uniform, mu = root)))
+  expect_silent(.check_equal_groups(equal(1, 1), priors(prior("beta", list(.2, .2)), mu = root)))
+  student <- .plan(NULL, NULL, prior("gamma", list(.1, 1)), prior("point", list(0)), prior("point", list(.5)), prior_none(), root, NULL, FALSE)
+  expect_error(.check_equal_groups(equal(1, 0), student), "end of 'prior_mu'", class = "RoBTT_input_error")
 
   # A single observation joins two thirds of equal ones.
   student <- .plan(NULL, NULL, prior("exponential", list(1)), prior("point", list(0)), prior("point", list(.5)), prior_none(), NULL, NULL, FALSE)
