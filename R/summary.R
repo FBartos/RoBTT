@@ -10,6 +10,36 @@
   .choice(event, c(names(.components),"student","normal"), "event")
 }
 
+#' Joint posterior draws and predictions
+#'
+#' Select weighted draws from a [RoBTT()] fit or resample whole rows.
+#' Both groups and all selected quantities in a row come from the same
+#' model, chain and iteration. `coef()` computes model-averaged means.
+#'
+#' @order 1
+#' @param object A current [RoBTT()] fit.
+#' @param quantities Distinct names of quantities to extract. By default
+#'   return all ten. The tested parameters are `delta`, `rho` and `nu`.
+#'   The midpoint, reference variance and pooled SD are `mu`, `sigma2`
+#'   and `pooled_sigma`. The group means and SDs are `"mu[1]"`, `"mu[2]"`,
+#'   `"sigma[1]"` and `"sigma[2]"`.
+#' @param event A declared alternative (`"delta"`, `"rho"` or `"nu"`) or
+#'   sampling family (`"normal"` or `"student"`). The default uses the full
+#'   ensemble. An alternative can include a point mass.
+#' @param n Positive integer number of rows to resample. For `tt_samples()`,
+#'   `NULL` returns the complete weighted population after any conditioning.
+#' @param seed Optional nonnegative integer for resampling or prediction.
+#'   Supply `n` when setting a seed in `tt_samples()`.
+#' @param ... No extra arguments are accepted. Name the prediction arguments.
+#'
+#' @details Use [BayesTools::bt_sample_info()] to retrieve row origins and
+#' log weights. If model weights are below the numerical resolution of a
+#' resample, resampling warns and uses the representable masses. Use the
+#' full population for weighted inference. Normal models report `nu = Inf`.
+#' @return `tt_samples()` returns a `bt_samples` object. Use `as.matrix()`
+#'   to extract its values. `coef()` returns a named numeric vector of
+#'   posterior means for `delta` and `rho`.
+#' @seealso [summary.RoBTT()], [prepare_tt_plot()].
 tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
   .require_fit(object)
   if (is.null(quantities)) quantities <- .quantities
@@ -17,12 +47,24 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
                          event=.conditions(event), n=n, seed=seed)
 }
 
+#' @rdname tt_samples
+#' @method coef RoBTT
+#' @order 2
 coef.RoBTT <- function(object, ...) {
   .no_dots(...)
   table <- BayesTools::bt_summary(tt_samples(object, c("delta","rho")), numeric())
   stats::setNames(table$mean,table$parameter)
 }
 
+#' Print a fitted RoBTT object
+#'
+#' Display the fitting call and model-averaged posterior means of
+#' `delta` and `rho`.
+#'
+#' @param x A current [RoBTT()] fit.
+#' @param ... Further arguments passed to `print()` for the coefficients.
+#' @return `x`, invisibly.
+#' @seealso [coef.RoBTT()], [summary.RoBTT()].
 print.RoBTT <- function(x, ...) {
   .require_fit(x)
   cat("Robust Bayesian t-test\n")
@@ -105,6 +147,25 @@ print.RoBTT <- function(x, ...) {
   result
 }
 
+#' Inspect the models implied by the priors
+#'
+#' Check the hypotheses and prior model probabilities before fitting
+#' [RoBTT()]. A positive truncation distance selects the truncated defaults
+#' without computing sample-specific limits. A finite endpoint has the same
+#' effect. Two unrestricted windows use the ordinary defaults.
+#'
+#' @inheritParams RoBTT
+#' @param models Include a table of individual models with their likelihoods,
+#'   priors and prior probabilities. The null precedes the alternative, with
+#'   `nu` varying fastest, then `rho`, then `delta`.
+#' @param silent Suppress printing the tables.
+#' @return A `summary.RoBTT` object, invisibly. Its `components` table shows
+#'   model counts and prior probabilities for each alternative. Set
+#'   `models = TRUE` to include the `models` table.
+#' @seealso [prior()], [prior_none()], [summary.RoBTT()].
+#' @examples
+#' check_setup(models = TRUE)
+#' check_setup(prior_nu = NULL, prior_rho = NULL)
 check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
                         prior_rho=prior("beta",list(1,1)),
                         prior_nu=prior("exponential",list(1)),
@@ -238,6 +299,84 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   res
 }
 
+#' Summarize a fitted RoBTT ensemble
+#'
+#' Summarize evidence and posterior estimates across the ensemble or
+#' inspect individual models and their sampling diagnostics.
+#'
+#' @order 1
+#' @param object A current [RoBTT()] fit.
+#' @param type Summary to produce. Unique prefixes are accepted.
+#'
+#'   * `"ensemble"` gives inclusion probabilities, inclusion Bayes factors
+#'     and model-averaged estimates for parameters whose alternative has
+#'     positive prior probability.
+#'   * `"models"` gives each model's family, priors, prior and posterior
+#'     probabilities, log marginal likelihood and Bayes factor.
+#'   * `"individual"` gives estimates of `delta`, `rho`, `nu`, `mu`, `sigma2`
+#'     and `pooled_sigma` in each model.
+#'   * `"diagnostics"` reports bulk and tail effective sample sizes, R-hat,
+#'     Monte Carlo standard error and SD by model and nonfixed parameter.
+#'     Each row also reports divergences, transitions at the tree depth
+#'     limit, log marginal likelihood, maximum bridge Monte Carlo standard
+#'     error, minimum overlap and warnings for that model.
+#'
+#' @param conditional For `"ensemble"` only, add estimates for each parameter
+#'   conditional on its own alternative, even if the alternative fixes it.
+#' @param group_estimates Include both group means and SDs in `"ensemble"`
+#'   or `"individual"` summaries.
+#' @param probs Distinct quantile probabilities in [0, 1]. Set to `NULL` to
+#'   report only the mean, SD and median in estimate tables.
+#' @param logBF Report natural logarithms of Bayes factors.
+#' @param BF01 Reverse the comparison to favor the null or the remaining
+#'   models, respectively.
+#' @param short_name Use family labels for priors in the `"models"` table.
+#' @param remove_spike_0 Leave labels for point priors at zero blank in
+#'   the `"models"` table. This does not remove any models.
+#' @param x A `summary.RoBTT` object.
+#' @param name,i Field name or extraction index. Use `call`, `problems`
+#'   or `removed` for the fitting call, recorded issues or exclusion counts.
+#' @param row.names Optional row names for the combined data frame.
+#' @param optional Standard data frame argument passed to the table set method.
+#' @param ... `summary()` accepts no extra arguments. Extraction and coercion
+#'   pass further arguments to the underlying methods.
+#'
+#' @details Estimates use the full weighted posterior. Positive Normal
+#' model mass implies an infinite posterior mean for `nu`. Use
+#' `conditional = TRUE` with the default hypotheses for a Student-only
+#' estimate of `nu`.
+#'
+#' An inclusion Bayes factor compares the declared alternative with the
+#' declared null. A model Bayes factor compares one model with all the
+#' others, preserving their relative prior weights. A comparison with
+#' zero prior probability on either side gives `NA`.
+#'
+#' @return `summary()` returns a `summary.RoBTT` table set with full-precision
+#'   tables. Depending on `type`, extract `components` and `estimates`,
+#'   `models`, individual model tables by name, or `diagnostics`.
+#'   The optional ensemble tables are `estimates_group` and
+#'   `estimates_conditional`. The extraction methods return the selected
+#'   field. `as.data.frame()` combines the tables in long form.
+#' @seealso [print.summary.RoBTT()], [check_RoBTT()], [interpret()],
+#'   [tt_samples()], [diagnostics()].
+#' @examples
+#' \dontrun{
+#' # A short illustrative fit treating the two columns as independent groups
+#' data("fertilization", package = "RoBTT")
+#' fit <- RoBTT(
+#'   x1 = fertilization$Self,
+#'   x2 = fertilization$Crossed,
+#'   prior_delta = prior("cauchy", list(0, 1 / sqrt(2))),
+#'   prior_rho = prior("beta", list(3, 3)),
+#'   seed = 1, chains = 1, warmup = 1000, iter = 2000,
+#'   control = set_control(adapt_delta = 0.95)
+#' )
+#' summary(fit)
+#' summary(fit, conditional = TRUE)
+#' summary(fit, type = "models")
+#' summary(fit, type = "diagnostics")
+#' summary(fit, type = "individual")
+#' }
 summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_estimates=FALSE,
                           probs=c(.025,.975), logBF=FALSE, BF01=FALSE, short_name=FALSE,
                           remove_spike_0=FALSE, ...) {
@@ -289,6 +428,9 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
   .summary_record(tables, object$problems, object$observations$removed, call=object$call)
 }
 
+#' @rdname summary.RoBTT
+#' @method $ summary.RoBTT
+#' @order 2
 `$.summary.RoBTT` <- function(x, name) {
   if (identical(name, "call")) {
     txt <- .subset2(x, "metadata")$call_text
@@ -298,6 +440,9 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
   NextMethod("$")
 }
 
+#' @rdname summary.RoBTT
+#' @method [[ summary.RoBTT
+#' @order 3
 `[[.summary.RoBTT` <- function(x, i, ...) {
   if (...length() == 0L && is.character(i) && length(i) == 1L) {
     if (identical(i, "call")) {
@@ -309,10 +454,23 @@ summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_esti
   NextMethod("[[")
 }
 
+#' @rdname summary.RoBTT
+#' @method as.data.frame summary.RoBTT
+#' @order 4
 as.data.frame.summary.RoBTT <- function(x, row.names=NULL, optional=FALSE, ...) {
   NextMethod("as.data.frame")
 }
 
+#' Print a RoBTT summary
+#'
+#' Print the fitting call when available and the summary tables.
+#' Missing values print as dashes.
+#'
+#' @param x A result of [summary.RoBTT()] or [check_setup()].
+#' @param digits Nonnegative integer passed to the table printer or
+#'   `NULL` to use its defaults.
+#' @param ... No extra arguments are accepted.
+#' @return `x`, invisibly.
 print.summary.RoBTT <- function(x, digits = NULL, ...) {
   .no_dots(...)
   if (!is.null(digits)) digits <- .number(digits, "digits", 0, integer = TRUE)
@@ -340,6 +498,16 @@ print.summary.RoBTT <- function(x, digits = NULL, ...) {
   do.call(rbind,out)
 }
 
+#' Inspect sampling warnings in a RoBTT fit
+#'
+#' Issue each recorded message as a `RoBTT_check_warning` with the model
+#' number. Use `summary(fit, type = "diagnostics")` for the full table of
+#' parameter diagnostics.
+#'
+#' @param fit A current [RoBTT()] fit.
+#' @return A character vector of messages or `NULL` when there are none,
+#'   returned invisibly.
+#' @seealso [diagnostics()], [set_convergence_checks()], [update.RoBTT()].
 check_RoBTT <- function(fit) {
   .require_fit(fit)
   probs <- fit$problems
@@ -382,6 +550,23 @@ check_RoBTT <- function(fit) {
   sprintf("%s, %s = %s", phrase, symbol, value)
 }
 
+#' Interpret the results of a RoBTT ensemble
+#'
+#' Describe the evidence and estimates for the alternatives with positive
+#' prior probability. For nonstandard comparisons the text refers to the
+#' declared hypotheses. A missing competing null is identified explicitly.
+#'
+#' @name interpret
+#' @aliases interpret
+#' @method interpret RoBTT
+#' @param object A current [RoBTT()] fit.
+#' @param ... No extra arguments are accepted.
+#' @details The text reports finite posterior means and central 95\% credible
+#' intervals. When the model-averaged mean of `nu` is infinite, the text
+#' uses the conditional estimate if its mean is finite.
+#' @return One character string. If the ensemble has no tested alternatives,
+#'   the string says so.
+#' @seealso [summary.RoBTT()].
 interpret.RoBTT <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
