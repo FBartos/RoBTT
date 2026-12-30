@@ -52,6 +52,7 @@ test_that("compiled Normal and Student targets include interval, prior and chart
   trunc <- list(x1=c(-.6,.9),x2=c(0,Inf))
   obs <- .observations(c(-.3,.1,.4,.7),c(.1,.45,.6,.7,.95),NULL,NULL,NULL,NULL,NULL,NULL,trunc)
   settings <- .settings(1,150,100,1,FALSE,set_control(),NULL,"all",123,TRUE)
+  previous <- NULL
   for (m in c(models[c(1,7,8)],fixed)) {
     data <- .stan_data(obs,m)
     fit <- .quiet_stan(.stan_sample(data,m,settings,123))
@@ -69,6 +70,15 @@ test_that("compiled Normal and Student targets include interval, prior and chart
     colnames(rows) <- sprintf("z[%d]", seq_len(data$P))
     expect_identical(batch(rows), vapply(points, score, 0))
     expect_identical(batch(rows[2, , drop=FALSE]), score(points[[2]]))
+    invalid <- rows[1, -1, drop=FALSE]
+    expect_error(score(invalid[1, ]))
+    expect_error(batch(invalid))
+
+    # A new fit must not take over a previous fit's scoring method.
+    if (!is.null(previous)) {
+      expect_identical(previous$batch(previous$rows), previous$values)
+    }
+    previous <- list(batch=batch, rows=rows, values=vapply(points, score, 0))
 
     # Hide the instance during lookup only. The public method still needs
     # the live fit when evaluating a draw.
