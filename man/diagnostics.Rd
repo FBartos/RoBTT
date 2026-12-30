@@ -59,18 +59,21 @@ the midpoint \code{"mu"}.}
 autocorrelations. Unique prefixes of \code{"trace"}, \code{"chains"}, \code{"density"}
 and \code{"autocorrelation"} are accepted.}
 
-\item{show_models}{Distinct model numbers in the order shown by
-\code{summary(fit, type = "models")}. The default considers all models.
+\item{show_models}{Distinct model numbers from \code{summary(fit, type = "models")}
+in the desired display order. The default considers all models,
+including those assigned zero weight.
 Models with fixed values are skipped. Selecting only fixed values
 raises \code{RoBTT_diagnostic_error}.}
 
-\item{lags}{Positive integer maximum lag for autocorrelation plots.}
+\item{lags}{Positive integer maximum lag in retained draws. The plot
+starts at lag zero and stops at most one short of the chain length.}
 
 \item{title}{Show model numbers in titles. By default titles are shown
 unless a single model number is supplied.}
 
 \item{plot_type}{Use \code{"base"} for base graphics, \code{"ggplot"} for ggplot2
-or \code{"data"} to return the specification without drawing it.}
+or \code{"data"} to return the specification without drawing it. Graphical
+overrides are applied only when drawing.}
 
 \item{...}{Graphical settings passed to \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_draw_plot()}}.
 The shortcuts also accept \code{plot_type} through \code{...}.}
@@ -78,12 +81,22 @@ The shortcuts also accept \code{plot_type} through \code{...}.}
 \value{
 With \code{"data"}, a \code{bt_plot_spec} for one panel or a named
 \code{bt_plot_collection} for several. With \code{"ggplot"}, a ggplot object
-or a collection of them. Base graphics return the drawn specification
-or a list of specifications invisibly.
+or a \code{bt_plot_collection} of them. With \code{add = TRUE} each ggplot panel
+is a \code{bt_gg_overlay}. Base graphics return the drawn specification or
+a list of specifications invisibly.
 }
 \description{
 Inspect trace plots, overlaid chain densities or autocorrelations.
 Use \code{summary(fit, type = "diagnostics")} for numerical diagnostics.
+}
+\details{
+Each panel shows the retained chains of one model without
+model averaging. Trace plots use iteration numbers after warm-up and
+account for thinning. Density plots estimate each chain's density
+separately. For \code{mu} and \code{sigma2} these estimates may extend beyond
+narrower prior bounds. A constant chain gives \code{RoBTT_diagnostic_error}
+for density and autocorrelation plots. The \code{nu} chains show Student
+degrees of freedom, including the shift of two.
 }
 \examples{
 \dontrun{
@@ -100,6 +113,8 @@ fit <- RoBTT(
 diagnostics(fit, parameter = "delta", type = "chain")
 # Model 5 is the first model with a free effect in this ensemble.
 diagnostics(fit, parameter = "delta", type = "chain", show_models = 5)
+# Use plot_type = "ggplot" to obtain a ggplot object
+diagnostics_trace(fit, "delta", show_models = 5, plot_type = "ggplot")
 diagnostics(fit, parameter = "delta", type = "autocorrelation")
 diagnostics(fit, parameter = "delta", type = "densities")
 }

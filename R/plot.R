@@ -166,25 +166,33 @@
 #' @param parameter One quantity from [tt_samples()]. For diagnostics,
 #'   `"sigma"` also denotes `"pooled_sigma"` and `NULL` selects `"mu"`.
 #' @param kind Use `"posterior"` for the ensemble or `"trace"`, `"density"`
-#'   or `"autocorrelation"` for diagnostics of individual models.
+#'   or `"autocorrelation"` for diagnostics of individual models. Supply the
+#'   full name. Diagnostic panels require `transform_rho`, `conditional`
+#'   and `prior` to be `FALSE`.
 #' @param transform_rho For a posterior plot of `"rho"`, show the log ratio
 #'   of the SD in group two to that in group one. See [rho2logsdr].
 #' @param conditional For a posterior plot of `"delta"`, `"rho"` or `"nu"`,
-#'   select models with the corresponding alternative hypothesis.
+#'   select models with the corresponding alternative hypothesis, including
+#'   fixed alternatives. An alternative with zero mass raises `bt_empty_event`.
 #' @param prior Overlay the prior distribution for `"delta"`, `"rho"` or
-#'   `"nu"` on the posterior plot.
-#' @param show_models Distinct model numbers in the order shown by
-#'   `summary(object, type = "models")`. The default considers all models.
+#'   `"nu"` on the posterior plot. Each selected model contributes according
+#'   to its prior probability, renormalized over the selection.
+#' @param show_models Distinct model numbers from
+#'   `summary(object, type = "models")` in the desired display order.
+#'   The default considers all models, even those assigned zero weight.
 #'   Use only for diagnostics. Models with a fixed value of the parameter
 #'   are skipped. At least one selected model must sample the parameter.
-#' @param lags Positive integer maximum lag for autocorrelation plots.
+#' @param lags Positive integer maximum lag in retained draws. The plot
+#'   starts at lag zero and stops at most one short of the chain length.
 #' @param title Include the model number as a diagnostic panel title.
 #' @param data A specification or collection from `prepare_tt_plot()`.
 #' @param plot_type Use `"base"` for base graphics, `"ggplot"` for ggplot2
-#'   or `"data"` to return the specification without drawing it.
+#'   or `"data"` to return the specification without drawing it. Graphical
+#'   overrides are applied only when drawing.
 #' @param dots_prior Named list of graphical settings for the prior.
-#'   Use `col` for line color, `lty` for line type, `lwd` for line width
-#'   and `col.fill` for fill color.
+#'   Use `col` for line color, `lty` for line type and `lwd` for line width.
+#'   The fill color setting `col.fill` is accepted, but these lines and
+#'   spikes have no filled area.
 #' @param ... In `bt_prepare_plot()`, arguments to `prepare_tt_plot()`.
 #'   In `draw_tt_plot()`, settings for [BayesTools::bt_draw_plot()] such as
 #'   `main`, `xlab`, `ylab`, `xlim`, `ylim`, `col`, `lty`, `lwd`, `col.fill`
@@ -192,8 +200,15 @@
 #' @return Preparation returns a `bt_plot_spec` or, for several diagnostic
 #'   panels, a named `bt_plot_collection`. Drawing with base graphics returns
 #'   the drawn specification or a list of specifications invisibly.
-#'   With `"ggplot"` the result is a ggplot object or a collection of them.
+#'   With `"ggplot"` the result is a ggplot object or a `bt_plot_collection`
+#'   of them. With `add = TRUE` each ggplot panel is a `bt_gg_overlay`.
 #'   With `"data"` the result is the supplied specification or collection.
+#' @details A posterior panel uses the model probabilities and parameter
+#' scales described in [plot.RoBTT()]. Its `layers` contain the grid
+#' coordinates `x` and densities `y` for curves, and the display positions
+#' `x` and probabilities `mass` for spikes. Diagnostic panels contain one
+#' line per chain of the selected model. See [diagnostics()].
+#' @inheritSection plot.RoBTT Density limits
 #' @inheritSection plot.RoBTT Fixed degrees of freedom
 #' @seealso [plot.RoBTT()], [diagnostics()].
 prepare_tt_plot <- function(object, parameter="delta", kind="posterior",
@@ -241,25 +256,37 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #'   degrees of freedom.
 #' @inheritParams prepare_tt_plot
 #' @param ... Graphical settings passed to [BayesTools::bt_draw_plot()].
-#'   Use `lwd`, `lty`, `col` and `col.fill` for line width, line type, line
-#'   color and fill color, `xlab`, `ylab` and `main` for labels and title,
-#'   and `xlim` and `ylim` for axis ranges.
+#'   Use `lwd`, `lty` and `col` for line width, line type and line color,
+#'   `xlab`, `ylab` and `main` for labels and title, and `xlim` and `ylim`
+#'   for axis ranges. As with `dots_prior`, `col.fill` has no visible effect.
 #'
 #' @details Continuous curves are kernel density estimates for display.
-#' Each model contributes in proportion to its posterior probability.
-#' Point masses follow the declared priors and use the probability axis.
-#' For `nu`, the Normal limit is represented by a spike. Prior curves
-#' use analytical densities with the inverse Jacobian on the log SD-ratio
-#' scale.
+#' Each model contributes in proportion to its posterior probability
+#' within the selection. The curves show only the continuous part of the
+#' distribution. Spikes use the probability axis and sum the weights of
+#' models fixing the parameter at the same value. For `nu`, the Normal
+#' limit is represented by a spike. Student values include the shift of
+#' two. Prior curves use analytical densities with the inverse Jacobian
+#' on the log SD-ratio scale.
+#'
+#' @section Density limits:
+#' The posterior density estimate for `mu` uses the real line and that
+#' for `sigma2` uses the positive half-line. The transformed `rho` density
+#' estimate uses the real line. If a prior restricts these ranges further,
+#' smoothing can show density outside the permitted range. Use [tt_samples()]
+#' for the underlying draws and weights.
 #'
 #' @section Fixed degrees of freedom:
-#' With a continuous Student prior, the `Inf` tick marks the Normal spike.
-#' When comparing Normal models with a fixed Student distribution, the
-#' plot can instead label the finite spike `Inf` or merge the two spikes.
+#' When Normal and continuous Student components are both present, the
+#' `Inf` tick marks the Normal spike. With Normal and fixed Student components
+#' the plot positions the Normal spike at 10.96 and labels the rightmost
+#' spike `Inf`. It therefore mislabels a fixed Student value above 10.96
+#' and merges the two spikes at exactly 10.96 degrees of freedom.
 #' Use `summary(fit, type = "models")` for the model probabilities and
 #' `tt_samples(fit, "nu")` for the degrees of freedom in this case.
 #' @return The drawn specification invisibly for `"base"`, a ggplot object
-#'   for `"ggplot"` or the prepared `bt_plot_spec` for `"data"`.
+#'   for `"ggplot"` (a `bt_gg_overlay` with `add = TRUE`) or the prepared
+#'   `bt_plot_spec` for `"data"`.
 #' @seealso [prepare_tt_plot()], [diagnostics()].
 #' @examples
 #' \dontrun{
@@ -273,7 +300,9 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #'   seed = 1, chains = 1, warmup = 1000, iter = 2000,
 #'   control = set_control(adapt_delta = 0.95)
 #' )
+#' # Model-averaged effect
 #' plot(fit, parameter = "delta")
+#' # Prior and posterior given the effect alternative
 #' plot(fit, parameter = "delta", conditional = TRUE, prior = TRUE)
 #' }
 plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FALSE,
@@ -298,8 +327,9 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
 #'   `"densities"` for chain densities and `"autocorrelation"` for
 #'   autocorrelations. Unique prefixes of `"trace"`, `"chains"`, `"density"`
 #'   and `"autocorrelation"` are accepted.
-#' @param show_models Distinct model numbers in the order shown by
-#'   `summary(fit, type = "models")`. The default considers all models.
+#' @param show_models Distinct model numbers from `summary(fit, type = "models")`
+#'   in the desired display order. The default considers all models,
+#'   including those assigned zero weight.
 #'   Models with fixed values are skipped. Selecting only fixed values
 #'   raises `RoBTT_diagnostic_error`.
 #' @param title Show model numbers in titles. By default titles are shown
@@ -307,10 +337,18 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
 #' @inheritParams prepare_tt_plot
 #' @param ... Graphical settings passed to [BayesTools::bt_draw_plot()].
 #'   The shortcuts also accept `plot_type` through `...`.
+#' @details Each panel shows the retained chains of one model without
+#' model averaging. Trace plots use iteration numbers after warm-up and
+#' account for thinning. Density plots estimate each chain's density
+#' separately. For `mu` and `sigma2` these estimates may extend beyond
+#' narrower prior bounds. A constant chain gives `RoBTT_diagnostic_error`
+#' for density and autocorrelation plots. The `nu` chains show Student
+#' degrees of freedom, including the shift of two.
 #' @return With `"data"`, a `bt_plot_spec` for one panel or a named
 #'   `bt_plot_collection` for several. With `"ggplot"`, a ggplot object
-#'   or a collection of them. Base graphics return the drawn specification
-#'   or a list of specifications invisibly.
+#'   or a `bt_plot_collection` of them. With `add = TRUE` each ggplot panel
+#'   is a `bt_gg_overlay`. Base graphics return the drawn specification or
+#'   a list of specifications invisibly.
 #' @seealso [summary.RoBTT()], [check_RoBTT()], [prepare_tt_plot()].
 #' @examples
 #' \dontrun{
@@ -327,6 +365,8 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
 #' diagnostics(fit, parameter = "delta", type = "chain")
 #' # Model 5 is the first model with a free effect in this ensemble.
 #' diagnostics(fit, parameter = "delta", type = "chain", show_models = 5)
+#' # Use plot_type = "ggplot" to obtain a ggplot object
+#' diagnostics_trace(fit, "delta", show_models = 5, plot_type = "ggplot")
 #' diagnostics(fit, parameter = "delta", type = "autocorrelation")
 #' diagnostics(fit, parameter = "delta", type = "densities")
 #' }

@@ -29,23 +29,29 @@ draw_tt_plot(data, plot_type = "base", dots_prior = NULL, ...)
 \code{"sigma"} also denotes \code{"pooled_sigma"} and \code{NULL} selects \code{"mu"}.}
 
 \item{kind}{Use \code{"posterior"} for the ensemble or \code{"trace"}, \code{"density"}
-or \code{"autocorrelation"} for diagnostics of individual models.}
+or \code{"autocorrelation"} for diagnostics of individual models. Supply the
+full name. Diagnostic panels require \code{transform_rho}, \code{conditional}
+and \code{prior} to be \code{FALSE}.}
 
 \item{transform_rho}{For a posterior plot of \code{"rho"}, show the log ratio
 of the SD in group two to that in group one. See \link{rho2logsdr}.}
 
 \item{conditional}{For a posterior plot of \code{"delta"}, \code{"rho"} or \code{"nu"},
-select models with the corresponding alternative hypothesis.}
+select models with the corresponding alternative hypothesis, including
+fixed alternatives. An alternative with zero mass raises \code{bt_empty_event}.}
 
 \item{prior}{Overlay the prior distribution for \code{"delta"}, \code{"rho"} or
-\code{"nu"} on the posterior plot.}
+\code{"nu"} on the posterior plot. Each selected model contributes according
+to its prior probability, renormalized over the selection.}
 
-\item{show_models}{Distinct model numbers in the order shown by
-\code{summary(object, type = "models")}. The default considers all models.
+\item{show_models}{Distinct model numbers from
+\code{summary(object, type = "models")} in the desired display order.
+The default considers all models, even those assigned zero weight.
 Use only for diagnostics. Models with a fixed value of the parameter
 are skipped. At least one selected model must sample the parameter.}
 
-\item{lags}{Positive integer maximum lag for autocorrelation plots.}
+\item{lags}{Positive integer maximum lag in retained draws. The plot
+starts at lag zero and stops at most one short of the chain length.}
 
 \item{title}{Include the model number as a diagnostic panel title.}
 
@@ -57,17 +63,20 @@ and \code{legend}.}
 \item{data}{A specification or collection from \code{prepare_tt_plot()}.}
 
 \item{plot_type}{Use \code{"base"} for base graphics, \code{"ggplot"} for ggplot2
-or \code{"data"} to return the specification without drawing it.}
+or \code{"data"} to return the specification without drawing it. Graphical
+overrides are applied only when drawing.}
 
 \item{dots_prior}{Named list of graphical settings for the prior.
-Use \code{col} for line color, \code{lty} for line type, \code{lwd} for line width
-and \code{col.fill} for fill color.}
+Use \code{col} for line color, \code{lty} for line type and \code{lwd} for line width.
+The fill color setting \code{col.fill} is accepted, but these lines and
+spikes have no filled area.}
 }
 \value{
 Preparation returns a \code{bt_plot_spec} or, for several diagnostic
 panels, a named \code{bt_plot_collection}. Drawing with base graphics returns
 the drawn specification or a list of specifications invisibly.
-With \code{"ggplot"} the result is a ggplot object or a collection of them.
+With \code{"ggplot"} the result is a ggplot object or a \code{bt_plot_collection}
+of them. With \code{add = TRUE} each ggplot panel is a \code{bt_gg_overlay}.
 With \code{"data"} the result is the supplied specification or collection.
 }
 \description{
@@ -76,11 +85,29 @@ or chain diagnostics. A second R process can draw it without the fit,
 the original data or the sampling engine. \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_prepare_plot()}}
 accepts the fit and \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_draw_plot()}} accepts the specification.
 }
+\details{
+A posterior panel uses the model probabilities and parameter
+scales described in \code{\link[=plot.RoBTT]{plot.RoBTT()}}. Its \code{layers} contain the grid
+coordinates \code{x} and densities \code{y} for curves, and the display positions
+\code{x} and probabilities \code{mass} for spikes. Diagnostic panels contain one
+line per chain of the selected model. See \code{\link[=diagnostics]{diagnostics()}}.
+}
+\section{Density limits}{
+
+The posterior density estimate for \code{mu} uses the real line and that
+for \code{sigma2} uses the positive half-line. The transformed \code{rho} density
+estimate uses the real line. If a prior restricts these ranges further,
+smoothing can show density outside the permitted range. Use \code{\link[=tt_samples]{tt_samples()}}
+for the underlying draws and weights.
+}
+
 \section{Fixed degrees of freedom}{
 
-With a continuous Student prior, the \code{Inf} tick marks the Normal spike.
-When comparing Normal models with a fixed Student distribution, the
-plot can instead label the finite spike \code{Inf} or merge the two spikes.
+When Normal and continuous Student components are both present, the
+\code{Inf} tick marks the Normal spike. With Normal and fixed Student components
+the plot positions the Normal spike at 10.96 and labels the rightmost
+spike \code{Inf}. It therefore mislabels a fixed Student value above 10.96
+and merges the two spikes at exactly 10.96 degrees of freedom.
 Use \code{summary(fit, type = "models")} for the model probabilities and
 \code{tt_samples(fit, "nu")} for the degrees of freedom in this case.
 }
