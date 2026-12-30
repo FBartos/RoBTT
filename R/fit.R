@@ -3,8 +3,10 @@
 .options <- new.env(parent=emptyenv())
 #' Robust Bayesian t-tests
 #'
-#' RoBTT averages independent two-group comparisons over hypotheses about
-#' mean differences, unequal variances and heavy tails. Use [check_setup()]
+#' RoBTT compares two independent groups. It averages over models for
+#' mean differences, unequal variances and heavy tails using posterior
+#' model probabilities. The heavy-tailed models allow for outliers without
+#' classifying individual observations as outliers. Use [check_setup()]
 #' to inspect the models, [RoBTT()] to fit them and [summary.RoBTT()] to
 #' obtain inclusion Bayes factors and posterior estimates.
 #'
@@ -18,14 +20,16 @@
 #' `vignette("Introduction_to_RoBTT", package = "RoBTT")`.
 #' For analyses with exclusion limits, see
 #' `vignette("Truncated_t_test", package = "RoBTT")`.
-#' Report issues at <https://github.com/FBartos/RoBTT/issues>.
+#' Visit <https://fbartos.github.io/RoBTT/> for package documentation or
+#' report issues at <https://github.com/FBartos/RoBTT/issues>.
 #' @references \insertAllCited{}
 .options$max_cores <- 2L
 
 #' Options for RoBTT
 #'
 #' Read or set the limit on the number of models [RoBTT()] fits in
-#' parallel. The default limit is two.
+#' parallel. The default limit is two. The limit applies to models when
+#' `parallel = TRUE`. Each worker runs the chains of one model sequentially.
 #'
 #' @name RoBTT_options
 #' @aliases RoBTT_options
@@ -74,7 +78,9 @@ RoBTT.options <- function(...) {
 #'
 #' @return Each function returns a named list. Pass the result of `set_control()`
 #'   to `control` and that of `set_convergence_checks()` to `convergence_checks`.
-#' @details A missing R-hat or bulk ESS also triggers a warning when checks
+#' @details The checks cover each nonfixed parameter, including derived
+#' group means and SDs and the pooled SD. A missing R-hat or bulk ESS
+#' also triggers a warning when checks
 #' are enabled. Setting `convergence_checks = NULL` in [RoBTT()] disables
 #' these checks. Divergences, transitions at the tree depth limit and
 #' sampling warnings are still recorded. Inspect them with [check_RoBTT()].
@@ -189,7 +195,8 @@ environment(.load_worker) <- baseenv()
 
 #' Test for a current RoBTT fit
 #'
-#' Check the class, locked environment and schema version of a fit.
+#' Test whether `x` inherits from `RoBTT`, is a locked environment and has
+#' schema version 2. This does not inspect the chains or check convergence.
 #'
 #' @param x Object to test.
 #' @return A single logical value. Methods that require a current fit raise
@@ -323,8 +330,11 @@ is.RoBTT <- function(x) {
 #'     mean in units of its own sample SD.
 #'
 #'   Distances require individual observations and positive sample SDs.
+#'   The fit computes these limits once, before excluding observations.
+#'   For a one-sided window, give `-Inf` or `Inf` as the unrestricted limit.
 #'   Observations on the limits are retained. The fit drops observations
-#'   outside the limits and warns with the counts. Supplied means and SDs
+#'   outside the limits. The `counts` field of the `RoBTT_trimmed` warning
+#'   gives the numbers removed from groups one and two. Supplied means and SDs
 #'   must already describe retained data and be compatible with the limits.
 #'   Any finite endpoint selects the truncated defaults. Windows from
 #'   `-Inf` to `Inf` in both groups use the ordinary defaults.
@@ -376,10 +386,21 @@ is.RoBTT <- function(x) {
 #' `prior_rho = NULL` imposes equal variances and `prior_nu = NULL` fits
 #' only Normal models.
 #'
+#' By default there are eight models without truncation and four with
+#' truncation. Each model's prior probability is proportional to the product
+#' of the three hypothesis weights. Its posterior probability is proportional
+#' to this prior probability times its marginal likelihood. The ensemble
+#' includes models with sampling warnings.
+#'
+#' The group means and SDs describe the populations before truncation.
+#' The likelihood conditions on observing each retained value inside its
+#' group's window. It does not model the number of excluded observations.
 #' For reference variance \eqn{v}, the group variances are \eqn{v/(2\rho)}
 #' and \eqn{v/[2(1-\rho)]}. Their average weighted by retained sample sizes
 #' is the squared pooled SD. The Student likelihood and its truncation
 #' probabilities use each group SD multiplied by \eqn{\sqrt{(\nu-2)/\nu}}.
+#' Both groups share the same degrees of freedom. The midpoint and group
+#' means and SDs are in observation units, and `sigma2` is in squared units.
 #' The default improper priors share the same arbitrary constants across
 #' models. Compare their log marginal likelihoods only within the same fit.
 #'
@@ -401,9 +422,12 @@ is.RoBTT <- function(x) {
 #' degrees of freedom approach two.
 #'
 #' @return A locked `RoBTT` environment containing the call, retained data
-#'   or summaries, model specifications, weights, log marginal likelihoods,
-#'   settings, diagnostics and joint posterior draws. Invalid inputs can raise
-#'   `RoBTT_input_error`. A `RoBTT_diagnostic` warning carries model-specific
+#'   or summaries (`observations`), model specifications (`plan`), normalized
+#'   `prior_weight` and `posterior_weight`, log marginal likelihoods (`logml`),
+#'   `settings`, recorded `problems`, per-model `storage` and the joint posterior
+#'   `population`. Use [tt_samples()] to extract draws. Invalid inputs can raise
+#'   `RoBTT_input_error`. A failed or incomplete Stan fit can raise
+#'   `RoBTT_stan_error`. A `RoBTT_diagnostic` warning carries model-specific
 #'   details in its `issues` field. Inspect [check_RoBTT()] before interpreting
 #'   a fit with warnings.
 #' @references
@@ -469,14 +493,19 @@ RoBTT <- function(x1=NULL, x2=NULL,
 #' @param prior_weights One finite, nonnegative weight per model in the
 #'   order shown by `summary(object, type = "models")`. At least one must
 #'   be positive. If named, use the model names in order. A weight change
-#'   alone preserves posterior draws and marginal likelihoods.
+#'   alone preserves each model's posterior draws and marginal likelihood.
+#'   The weights replace the previous model weights and are normalized to
+#'   sum to one. A zero weight excludes the model from averaging but keeps
+#'   it in the model table.
 #' @param chains,iter,warmup,thin,control As in [RoBTT()]. Supplying any
 #'   non-`NULL` value refits **all** models, even with `refit_failed = FALSE`.
 #' @param seed A nonnegative integer for a full refit. Explicit `seed = NULL`
 #'   also refits all models, drawing a seed from the session RNG.
 #' @param parallel,save,silent As in [RoBTT()]. Changing from `"min"` to
 #'   `"all"` requires refitting every model to recover the bridge records.
-#'   Supply a seed or sampling control to request that refit.
+#'   Supply a seed or sampling control to request that refit. Otherwise
+#'   the upgrade raises `RoBTT_storage_error` unless an explicit
+#'   `refit_failed = TRUE` retries every model.
 #' @param convergence_checks Thresholds from [set_convergence_checks()].
 #'   Explicit `NULL` disables the additional checks. Set `refit_failed = FALSE`
 #'   to reassess warnings without retrying models.
@@ -484,8 +513,10 @@ RoBTT <- function(x1=NULL, x2=NULL,
 #'
 #' @details Omitted settings are inherited. A retry of a seeded fit advances
 #' the Stan and bridge streams of each retried model deterministically.
-#' @return A new `RoBTT` fit. The original object is unchanged.
-#' @seealso [RoBTT()], [summary.RoBTT()], [check_RoBTT()], [check_setup()].
+#' @return A new `RoBTT` fit. The original object is unchanged. The new
+#'   fit retains the original call. Read its `settings` and `prior_weight`
+#'   fields for the values in effect after the update.
+#' @seealso [RoBTT()], [prior()], [summary.RoBTT()], [check_RoBTT()], [check_setup()].
 update.RoBTT <- function(object, refit_failed=TRUE, prior_weights=NULL, chains=NULL,
                          iter=NULL, warmup=NULL, thin=NULL, parallel=NULL, control=NULL,
                          convergence_checks=NULL, save=NULL, seed=NULL, silent=NULL, ...) {
