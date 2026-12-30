@@ -54,10 +54,10 @@ is.RoBTT(x)
 rho2logsdr
 }
 \arguments{
-\item{x1,x2}{Finite vectors of individual observations (at least two retained observations
-with positive within-group variation in each group). Supply both groups or all six summary statistics.}
-\item{mean1,mean2,sd1,sd2,N1,N2}{Retained means, strictly positive sample SDs, and group sizes
-(each at least 2). For summary data omit Student alternatives by specifying \code{prior_nu=NULL}.}
+\item{x1,x2}{Finite vectors of individual observations. A group can have one observation when
+the observations of the other group differ. Supply both groups or all six summary statistics.}
+\item{mean1,mean2,sd1,sd2,N1,N2}{Retained means, sample SDs, and group sizes.
+The SD of a single observation is zero or missing. For summary data omit Student alternatives by specifying \code{prior_nu=NULL}.}
 \item{truncation}{For a fit, a named list giving common bounds \code{x}, or separate
 \code{x1} and \code{x2} bounds. With individual observations, positive
 multiples of the common SD (\code{sigma}) or each group's SD
@@ -84,9 +84,10 @@ all models. Compare log evidence only within the same analysis. Truncation
 uses proper unit Cauchy and rate-one exponential defaults.}
 \item{distribution,parameters,prior_weights}{See \code{\link[BayesTools]{prior}}.
 Available laws are Normal, lognormal, Cauchy, Student t, gamma, inverse gamma,
-uniform, beta, exponential and point. Use explicit bounds when a law's
-support would otherwise exceed the admissible domain. The product of prior
-weights determines the relative weight of a component.}
+uniform, beta, exponential and point. The product of prior
+weights determines the relative weight of a component. Priors for rho, nu and the
+reference variance that extend beyond the valid range are truncated to it
+with a warning.}
 \item{chains,iter,warmup,thin}{Stan chains, total iterations per chain,
 warm-up iterations and thinning interval. Retain at least twelve draws per chain.
 Use longer chains for inference.}
@@ -116,12 +117,21 @@ Let \eqn{v} be the reference variance. Group variances are
 average gives the squared pooled SD. For the Student model each scale
 equals its group SD times \eqn{\sqrt{(\nu-2)/\nu}}. A fixed law on
 excess degrees of freedom receives the same shift of two as a continuous
-one. Truncated Student probabilities use these same scales. Each group
-must retain at least two observations with strictly positive within-group
-variation. For Student models, at most two-thirds of the retained
-observations in either group may share the same value (which bounds the
-Student likelihood and guarantees a proper posterior across all admitted
-priors; set \code{prior_nu = NULL} to fit Normal models only).
+one. Truncated Student probabilities use these same scales. At
+least one group needs observations that differ. When all \eqn{n} observations
+of the other group are equal, its likelihood is unbounded as its SD approaches
+zero. The posterior of models with unequal variances is then proper only for
+\eqn{n \le 2}{n <= 2} under the default priors without truncation, and in general
+when the prior densities of rho and of the reference variance fall fast enough
+where this SD is zero, for example when \code{prior_sigma2} has a positive lower
+limit. Otherwise the call fails. \code{prior_rho = NULL} fits equal variances only.
+A group whose observations all lie on a truncation limit is refused under any prior,
+and one whose observations equal an end of \code{prior_mu} with an unbounded density is
+refused except in Normal models with a fixed \code{rho}. For Student models, at most
+two-thirds of the retained observations in a group of two or more may share the
+same value, and fewer if it is also the value of a single observation in the other
+group. Beyond that, the posterior can be improper when the degrees of
+freedom are close to two. \code{prior_nu = NULL} fits Normal models only.
 }
 \value{
 \code{RoBTT} returns a locked fit with model declarations and joint

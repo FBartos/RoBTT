@@ -164,21 +164,62 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
-# With positive within-group variation (enforced by .observations()),
-# requiring at most two-thirds identical observations per group bounds
+# The SD of a group of n equal observations can approach zero while that of the
+# other group cannot. The share e of the other group in the precision and the
+# reference variance then approach zero together. Integrated over the mean, the
+# likelihood is at most e^(-(n - 1) / 2). The prior mass of the variances is
+# e^(r + s), with r from 'prior_rho' and s from 'prior_sigma2', which is zero
+# for the inverse variance. The bound does not hold if the value is an end of
+# 'prior_mu' with an unbounded density, which is refused, as the SD can also
+# approach zero with the degrees of freedom of a Student model.
+.check_equal_groups <- function(obs, plan) {
+  end_order <- function(law, side) BayesTools::bt_law_end_asymp(law, side)$order
+  for (g in which(obs$ss <= 0)) {
+    for (model in plan) {
+      law <- model$laws$rho
+      if (law$distribution == "point" && model$family == "normal") next
+      location <- model$laws$mu
+      at_end <- c("lower", "upper")[c(location$lower, location$upper) == obs$average[g]]
+      if (any(vapply(at_end, end_order, 0, law = location) < 1)) {
+        .tt_error(sprintf("The observations in group %d equal an end of 'prior_mu' with an unbounded density, so that the posterior can be improper. Use another 'prior_mu'.", g))
+      }
+      if (law$distribution == "point" || obs$N[g] == 1) next
+      side <- c("upper", "lower")[g]
+      if (law[[side]] != c(1, 0)[g]) next
+      variance <- model$laws$sigma2
+      order <- end_order(law, side) + if (inherits(variance, "RoBTT_reference")) 0 else
+        if (variance$lower > 0) Inf else end_order(variance, "lower")
+      if (order > (obs$N[g] - 1) / 2) next
+      .tt_error(paste(
+        sprintf("The posterior can be improper, because the %d retained observations in group %d are equal and the priors allow an SD near zero.", obs$N[g], g),
+        "Set 'prior_rho = NULL' to fit models with equal variances only, or use a 'prior_sigma2' with a positive lower limit."
+      ))
+    }
+  }
+  invisible(NULL)
+}
+
+# Requiring at most two-thirds identical observations per group bounds
 # the Student likelihood uniformly across both truncated and untruncated
-# models and guarantees a proper posterior for all admitted priors.
+# models and guarantees a proper posterior for all admitted priors. A single
+# observation equal to them adds one to their number.
 .check_student_ties <- function(obs, plan) {
   if (!any(vapply(plan, function(m) m$family == "student", TRUE))) return(invisible(NULL))
   for (g in seq_len(2L)) {
     y <- obs$groups[[g]]
+    if (length(y) == 1L) next
     u <- unique(y)
-    max_tie <- max(tabulate(match(y, u)))
-    if (3 * max_tie > 2 * obs$N[g]) {
+    count <- tabulate(match(y, u))
+    max_tie <- max(count)
+    other <- obs$groups[[3L - g]]
+    joined <- length(other) == 1L && other %in% u[count == max_tie]
+    if (3 * max_tie > 2 * obs$N[g] - joined) {
       .tt_error(paste(
-        sprintf("More than two-thirds of the retained observations in group %d share the same value (%d of %d),",
-                g, max_tie, obs$N[g]),
-        "which can induce an improper Student posterior. Set 'prior_nu = NULL' to fit Normal models only."
+        if (joined) sprintf("Too many of the retained observations in group %d (%d of %d) equal the single observation in group %d,",
+                            g, max_tie, obs$N[g], 3L - g) else
+          sprintf("More than two-thirds of the retained observations in group %d share the same value (%d of %d),",
+                  g, max_tie, obs$N[g]),
+        "so that the posterior of the Student models can be improper. Set 'prior_nu = NULL' to fit Normal models only."
       ))
     }
   }
@@ -206,6 +247,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
   if (is.null(obs$groups) && any(vapply(plan,function(m) m$family=="student",TRUE))) {
     .tt_error("Student models require raw observations. For summary data set 'prior_nu = NULL'.")
   }
+  .check_equal_groups(obs, plan)
   .check_student_ties(obs, plan)
   settings <- .settings(chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent)
   results <- .fit_models(plan,obs,settings,is_JASP=dots$is_JASP)

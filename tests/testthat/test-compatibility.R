@@ -108,7 +108,7 @@ test_that("zero-variation groups, heavy Student ties, and impossible truncation 
     ),
     "Truncation removed"
   )
-  # Zero within-group variation or < 2 retained observations are rejected across raw and summary paths.
+  # Equal observations are rejected where the posterior is improper.
   expect_error(
     RoBTT(c(0, 0, 0), c(1, 1, 1), truncation = list(x = c(-5, 5)), prior_rho = NULL),
     class = "RoBTT_input_error"
@@ -139,10 +139,8 @@ test_that("zero-variation groups, heavy Student ties, and impossible truncation 
     RoBTT(mean1 = 0.1, mean2 = 2, sd1 = 1, sd2 = 1, N1 = 1, N2 = 6, prior_nu = NULL),
     class = "RoBTT_input_error"
   )
-  expect_error(
-    RoBTT(1, 1:5),
-    class = "RoBTT_input_error"
-  )
+  expect_error(RoBTT(1, 2), "observations that differ", class = "RoBTT_input_error")
+  expect_error(RoBTT(1, 1:5, truncation = list(x = c(1, 7))), "truncation bound", class = "RoBTT_input_error")
 
   # One-sided and finite-window truncation feasibility for summary statistics.
   expect_error(
@@ -230,4 +228,92 @@ test_that("character prior line types and abbreviated diagnostic types render cl
   expect_true(is.call(s_tt$call))
   s_diag <- summary(fit, type = "diagnostics")
   expect_false(any(grepl("\n", s_diag$diagnostics$warnings, fixed = TRUE)))
+})
+
+test_that("single and equal observations have the evidence of direct integration", {
+  y <- c(.3, -.4, 1.1, .8, -.9, .2)
+  fit <- function(x1, x2, ...) {
+    .quiet_fit(RoBTT(x1, x2, prior_nu = NULL, chains = 2L, iter = 4000L, warmup = 1000L, seed = 1L, convergence_checks = NULL, ...))
+  }
+  # One observation with equal variances: the two-sample t test
+  one <- fit(1.5, y, prior_rho = NULL)
+  n <- 6 / 7
+  statistic <- (1.5 - mean(y)) / stats::sd(y) * sqrt(n)
+  # The Cauchy prior mixes normal ones with the variance g.
+  marginal <- stats::integrate(function(g) {
+    (1 + n * g)^-.5 * (1 + statistic^2 / (5 * (1 + n * g)))^-3 * exp(-1 / (4 * g)) / (2 * sqrt(pi) * g^1.5)
+  }, 0, Inf)$value
+  expect_lt(abs(diff(unname(one$logml)) - log(marginal) - 3 * log1p(statistic^2 / 5)), .02)
+
+  # The evidence of unequal variances after integrating the mean and the variance
+  ratio <- function(x) {
+    f <- function(rho) {
+      a <- rho * length(x)
+      b <- (1 - rho) * length(y)
+      Q <- (1 - rho) * sum((y - mean(y))^2) + a * b / (a + b) * (x[1L] - mean(y))^2
+      rho^(length(x) / 2) * (1 - rho)^(length(y) / 2) / sqrt(a + b) * Q^(-(length(x) + length(y) - 1) / 2)
+    }
+    log(stats::integrate(f, 0, 1, rel.tol = 1e-8)$value / f(.5))
+  }
+  for (x in list(1.5, c(1.5, 1.5))) {
+    expect_lt(abs(diff(unname(fit(x, y, prior_delta = NULL)$logml)) - ratio(x)), .03)
+  }
+  expect_equal(.observations(NULL, NULL, 1.5, mean(y), NA, stats::sd(y), 1, 6, NULL)$ss, c(0, 5 * stats::var(y)))
+  expect_error(.observations(NULL, NULL, 1.5, 0, 1, 1, 1, 6, NULL), "single observation", class = "RoBTT_input_error")
+
+  # The prior of rho decides about more equal observations.
+  plan <- function(rho) .plan(NULL, rho, NULL, prior("point", list(0)), prior("point", list(.5)), prior_none(), NULL, NULL, FALSE)
+  three <- .observations(y, rep(2, 3), NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  expect_error(.check_equal_groups(three, plan(prior("beta", list(1, 1)))), "3 retained observations in group 2 are equal",
+               class = "RoBTT_input_error")
+  expect_silent(.check_equal_groups(three, plan(prior("beta", list(1.5, 1)))))
+  expect_silent(.check_equal_groups(three, plan(prior("beta", list(1, 1), list(.1, 1)))))
+  expect_silent(.check_equal_groups(three, plan(NULL)))
+
+  # A prior of the variance that keeps it from zero, or falls fast enough, also
+  # makes the posterior proper. Beta(1, 1) and an exponential add up to 2 > (n - 1) / 2.
+  priors <- function(rho, mu = NULL, sigma2 = NULL) .plan(NULL, rho, NULL, prior("point", list(0)), prior("point", list(.5)), prior_none(), mu, sigma2, FALSE)
+  equal <- function(n, value = 2) .observations(y, rep(value, n), NULL, NULL, NULL, NULL, NULL, NULL, NULL)
+  uniform <- prior("beta", list(1, 1))
+  expect_silent(.check_equal_groups(equal(4), priors(uniform, sigma2 = prior("exponential", list(1)))))
+  expect_error(.check_equal_groups(equal(5), priors(uniform, sigma2 = prior("exponential", list(1)))), "5 retained", class = "RoBTT_input_error")
+  expect_silent(.check_equal_groups(equal(9), priors(uniform, sigma2 = prior("uniform", list(.1, 2)))))
+  # The evidence, integrated over the mean and the variance, as rho approaches zero
+  evidence <- function(rho, law) {
+    stats::integrate(function(log_v) vapply(exp(log_v), function(v) {
+      a <- 2 * rho * length(y) / v
+      b <- 2 * (1 - rho) * 3 / v
+      exp(BayesTools::bt_log_density(law, v)) * v * (rho / v)^(length(y) / 2) * v^(-3 / 2) *
+        exp(-rho * sum((y - mean(y))^2) / v - a * b / (a + b) * (2 - mean(y))^2 / 2) / sqrt(a + b)
+    }, 0), log(rho) - 8, log(rho) + 25, rel.tol = 1e-8, subdivisions = 1000L)$value
+  }
+  ratio <- vapply(c(1e-5, 1e-6), evidence, 0, law = prior("exponential", list(1)))
+  expect_equal(ratio[1L], ratio[2L], tolerance = .01)
+
+  # An unbounded density of the mean at the equal value can add to the likelihood.
+  root <- prior("gamma", list(.5, 1))
+  expect_error(.check_equal_groups(equal(2, 0), priors(prior("beta", list(.6, 1)), mu = root)), "end of 'prior_mu'", class = "RoBTT_input_error")
+  expect_error(.check_equal_groups(equal(1, 0), priors(prior("beta", list(.2, .2)), mu = root)), "end of 'prior_mu'", class = "RoBTT_input_error")
+  expect_silent(.check_equal_groups(equal(2, 1), priors(prior("beta", list(.6, 1)), mu = root)))
+  expect_silent(.check_equal_groups(equal(1, 1), priors(prior("beta", list(.2, .2)), mu = root)))
+  student <- .plan(NULL, NULL, prior("gamma", list(.1, 1)), prior("point", list(0)), prior("point", list(.5)), prior_none(), root, NULL, FALSE)
+  expect_error(.check_equal_groups(equal(1, 0), student), "end of 'prior_mu'", class = "RoBTT_input_error")
+
+  # A single observation joins two thirds of equal ones.
+  student <- .plan(NULL, NULL, prior("exponential", list(1)), prior("point", list(0)), prior("point", list(.5)), prior_none(), NULL, NULL, FALSE)
+  single <- function(x) .check_student_ties(.observations(x, c(5, 5, 7), NULL, NULL, NULL, NULL, NULL, NULL, NULL), student)
+  expect_silent(single(4))
+  expect_error(single(5), "2 of 3) equal the single observation in group 1", fixed = TRUE, class = "RoBTT_input_error")
+})
+
+test_that("priors that extend beyond the valid range are truncated with a warning", {
+  wide <- prior("normal", list(.5, 1), prior_weights = 2)
+  expect_warning(law <- .check_law(wide, "rho"), "'rho' was truncated to \\(0, 1\\)", class = "RoBTT_truncated_prior")
+  expect_equal(law, prior("normal", list(.5, 1), list(0, 1), prior_weights = 2))
+  expect_warning(law <- .check_law(prior("uniform", list(-1, 4)), "nu"), "\\(0, 4\\)", class = "RoBTT_truncated_prior")
+  expect_equal(BayesTools::bt_log_density(law, 1), -log(4))
+  expect_warning(.check_law(prior("normal", list(0, 1)), "sigma2"), "\\(0, Inf\\)", class = "RoBTT_truncated_prior")
+  expect_silent(.check_law(prior("beta", list(1, 1)), "rho"))
+  expect_error(.check_law(prior("uniform", list(1, 2)), "rho"), "no mass", class = "RoBTT_input_error")
+  expect_error(.check_law(prior("point", list(1)), "rho"), class = "RoBTT_input_error")
 })
