@@ -184,9 +184,8 @@ transformed parameters {
   group_mean[1] = theta[1] - 0.5 * theta[3] * pooled;
   group_mean[2] = theta[1] + 0.5 * theta[3] * pooled;
 }
-// MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-// BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-// same quantities.
+// MODEL AND ESTIMAND: ask the maintainer before changing them.
+// Record the decision in BayesToolsVerse (.agents/decisions/).
 //' Joint density of an independent two-group comparison
 //'
 //' The sampler and `.stan_target()` use the same density for each

@@ -12,9 +12,8 @@
   .choice(event, c(names(.components),"student","normal"), "event")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Project a joint posterior population
 #'
 #' `summary.RoBTT()`, `coef.RoBTT()`, `predict.RoBTT()` and posterior
@@ -111,9 +110,8 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
                          event=.conditions(event), n=n, seed=seed)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior means of effect and precision share
 #'
 #' Report two coefficients for `print.RoBTT()`.
@@ -170,9 +168,8 @@ print.RoBTT <- function(x, ...) {
   peak + log(sum(exp(x-peak)))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Evidence for a set of models against its complement
 #'
 #' `.inclusion_table()` compares declared roles. `.model_table()`
@@ -221,9 +218,8 @@ print.RoBTT <- function(x, ...) {
   paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Inclusion probabilities and counts
 #'
 #' `check_setup()` reports prior probabilities. `summary.RoBTT()`
@@ -369,9 +365,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   vapply(probs, format, "", trim=TRUE, digits=15L, scientific=0L, decimal.mark=".")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Weighted posterior moments and quantiles
 #'
 #' `summary.RoBTT()` uses the same estimators for all population selections.
@@ -513,9 +508,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   res
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Select populations for posterior inference
 #'
 #' Supply model, hypothesis, parameter or diagnostic tables.

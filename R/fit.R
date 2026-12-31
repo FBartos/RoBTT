@@ -224,9 +224,8 @@ is.RoBTT <- function(x) {
   object$storage
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Marginal likelihoods and posterior model probabilities
 #'
 #' `RoBTT()` and `update.RoBTT()` combine the component fits here.
@@ -307,9 +306,8 @@ is.RoBTT <- function(x) {
 # for the inverse variance. The bound does not hold if the value is an end of
 # 'prior_mu' with an unbounded density, which is refused, as the SD can also
 # approach zero with the degrees of freedom of a Student model.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Boundary check for a constant group
 #'
 #' `RoBTT()` checks for possible divergence of the evidence before fitting.
@@ -386,9 +384,8 @@ is.RoBTT <- function(x) {
 # the Student likelihood uniformly across both truncated and untruncated
 # models and guarantees a proper posterior for all admitted priors. A single
 # observation equal to them adds one to their number.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Multiplicity limit for Student observations
 #'
 #' `RoBTT()` screens the retained groups for a collapsing Student scale.
@@ -445,9 +442,8 @@ is.RoBTT <- function(x) {
   invisible(NULL)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Fit the crossed two-group models
 #'
 #' Construct the posterior population used by `tt_samples()`.
@@ -662,9 +658,8 @@ RoBTT <- function(x1=NULL, x2=NULL,
   .assemble(match.call(), obs, plan, .weights(plan), results, settings)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Revise prior model probabilities or repeat component fits
 #'
 #' Update the posterior population of `RoBTT()`.

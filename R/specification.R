@@ -53,9 +53,8 @@
   list(is_JASP = .flag(dots$is_JASP, "is_JASP"))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Resolve the two retention windows
 #'
 #' `.observations()` applies the limits. `check_setup()` only asks
@@ -130,9 +129,8 @@
   bounds
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Retained data and Normal sufficient statistics
 #'
 #' `RoBTT()` supplies these records to each model in the comparison.
@@ -372,9 +370,8 @@ prior_none <- function(prior_weights = 1) {
   lapply(pair, .check_law, id=id)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Cross the hypotheses and assign prior laws
 #'
 #' `RoBTT()` and `check_setup()` use the same component definitions.
@@ -458,9 +455,8 @@ prior_none <- function(prior_weights = 1) {
   w/sum(w)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Log SD ratio and its derivative
 #'
 #' `.parameter_panel()` and `.prior_density()` use this transformation.

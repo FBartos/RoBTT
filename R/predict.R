@@ -1,8 +1,7 @@
 # Generate new observations from the same paired source row. When a
 # sampling window is present, prediction is conditional on retention.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Draw a retained observation from one group
 #'
 #' `predict.RoBTT()` applies inverse probability sampling to each row.
@@ -64,9 +63,8 @@
   value
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Joint posterior prediction for both groups
 #'
 #' Generate the next retained observation in each group or return the

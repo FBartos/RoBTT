@@ -40,9 +40,8 @@
   list(window=window$limits, quantiles=unname(window$quantiles), x=seq(ends[1L],ends[2L],length.out=512L))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Mixtures of densities and point masses
 #'
 #' `prepare_tt_plot()` requests the posterior and optionally the prior
@@ -157,9 +156,8 @@
     metadata=list(fixed_x_ticks=!is.null(axis$fixed_ticks)))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Prior density on the reporting scale
 #'
 #' `.parameter_panel()` calls this for each continuous prior curve.
@@ -203,9 +201,8 @@
   density
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Within-chain distributions and autocorrelations
 #'
 #' `prepare_tt_plot()` separates the sampled coordinates by model
