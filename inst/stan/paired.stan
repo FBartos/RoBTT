@@ -1,9 +1,8 @@
 functions {
   // The R compiler supplies the normalized log density at a reference
   // point. Recenter the kernel there, including for truncated priors.
-  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-  // same quantities.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them.
+  // Record the decision in BayesToolsVerse (.agents/decisions/).
   //' Scalar prior log densities before truncation
   //'
   //' The transformed data and model blocks use the same `kernel()`.
@@ -69,9 +68,8 @@ functions {
 
   // Subtract lower-tail probabilities in the nearer tail. Reflection
   // also handles an interval truncated on just one side.
-  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-  // same quantities.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them.
+  // Record the decision in BayesToolsVerse (.agents/decisions/).
   //' Retention probability for one group
   //'
   //' The likelihood uses this normalizer once per retained observation.
