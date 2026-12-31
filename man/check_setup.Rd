@@ -73,8 +73,8 @@ refer to degrees of freedom minus two.}
 }
 \value{
 A \code{summary.RoBTT} table set, invisibly. Its \code{components} table
-reports \code{parameter}, \code{hypothesis}, the number of models declaring the
-alternative (\code{n_models}) and their total prior probability (\code{prior_prob}).
+reports \code{parameter}, \code{hypothesis}, the number of models of the
+alternative with a positive weight (\code{n_models}) and their total prior probability (\code{prior_prob}).
 All three rows appear, including zero counts. With \code{models = TRUE},
 \code{models} gives the model ID in \code{parameter}, the \code{family}, \code{prior_prob}
 and prior labels for \code{mu}, \code{sigma2}, \code{delta}, \code{rho} and \code{nu}.

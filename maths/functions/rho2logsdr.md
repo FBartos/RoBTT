@@ -8,7 +8,7 @@
 | Descriptor | `rho2logsdr` in [R/specification.R](../../R/specification.R) |
 | Refers to | [`.parameter_panel()`](dot-parameter_panel.md), [`.prior_density()`](dot-prior_density.md) |
 | Referred to by | [`.parameter_panel()`](dot-parameter_panel.md), [`.prior_density()`](dot-prior_density.md) |
-| Name also occurs in | `.parameter_panel()`, `.prior_density()` |
+| Name also occurs in | `.parameter_panel()`, `.prior_density()`, `.quantity_support()` |
 
 ## Model and estimand of the log SD ratio
 

@@ -232,12 +232,11 @@ print.RoBTT <- function(x, ...) {
 #' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
-#' The implementation counts every model in \eqn{A}, including those
-#' with zero prior weight. The public help of
+#' The count of models leaves out those with zero prior weight. The public help of
 #' `summary.RoBTT()` describes its table columns.
 #'
 #' @section Derivation:
-#' 1. Sum the role flags in `active` for the count. `only_present` keeps
+#' 1. Count the role flags in `active` of models with positive weight. `only_present` keeps
 #'    axes with at least one positive prior weight in the alternative.
 #' 2. Sum `weights` and, if fitted, `posterior` over that mask. Use
 #'    `.bayes_factor()` on the same partition. `.model_table()` uses
@@ -278,7 +277,7 @@ print.RoBTT <- function(x, ...) {
   do.call(rbind, lapply(ids, function(id) {
     active <- vapply(plan,function(m) m$active[[id]],TRUE)
     item <- data.frame(component="inclusion",parameter=id, hypothesis=.components[[id]],
-                       n_models=sum(active), prior_prob=sum(weights[active]))
+                       n_models=sum(active & weights > 0), prior_prob=sum(weights[active]))
     if (!is.null(logml)) {
       item$post_prob <- sum(posterior[active])
       item[[.bf_name(logBF,BF01)]] <- .bayes_factor(active,weights,logml,logBF,BF01)
@@ -333,8 +332,8 @@ print.RoBTT <- function(x, ...) {
 #' cannot assess exclusions, repeated values or compatibility with supplied
 #' summary statistics.
 #' @return A `summary.RoBTT` table set, invisibly. Its `components` table
-#'   reports `parameter`, `hypothesis`, the number of models declaring the
-#'   alternative (`n_models`) and their total prior probability (`prior_prob`).
+#'   reports `parameter`, `hypothesis`, the number of models of the
+#'   alternative with a positive weight (`n_models`) and their total prior probability (`prior_prob`).
 #'   All three rows appear, including zero counts. With `models = TRUE`,
 #'   `models` gives the model ID in `parameter`, the `family`, `prior_prob`
 #'   and prior labels for `mu`, `sigma2`, `delta`, `rho` and `nu`.
@@ -628,8 +627,8 @@ NULL
 #'
 #' @section Table columns:
 #' * `components` gives `parameter`, `hypothesis`, `n_models`, `prior_prob`,
-#'   `post_prob` and the Bayes factor. The count includes all fitted models
-#'   declaring the alternative, even those subsequently given zero weight.
+#'   `post_prob` and the Bayes factor. The count leaves out models with zero
+#'   prior weight.
 #'   The probabilities sum the corresponding model probabilities.
 #' * `models` adds `post_prob`, the natural log marginal likelihood (`logml`)
 #'   and the model Bayes factor to the model columns of [check_setup()].

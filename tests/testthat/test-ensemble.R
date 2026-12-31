@@ -82,6 +82,8 @@ test_that("reweighting, compact storage, prediction and refits preserve declared
   weights <- rep(c(0,1),4L)
   alternative <- .quiet_fit(update(fit,prior_weights=weights,save="min"))
   expect_identical(fit$logml,alternative$logml)
+  expect_equal(summary(fit)$components$n_models, c(4,4,4))
+  expect_equal(summary(alternative)$components$n_models, c(2,2,4))
   expect_null(.results(alternative)[[1L]]$coordinates)
   expect_s3_class(.results(fit)[[1L]]$coordinates, "bt_draws")
   restored <- unserialize(serialize(alternative,NULL))
