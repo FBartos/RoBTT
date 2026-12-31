@@ -9,7 +9,6 @@ component of [`RoBTT()`](RoBTT.md). Parameter definitions follow the RoBTT help.
 | Stan block | `paired::model` in [inst/stan/paired.stan](../../inst/stan/paired.stan) |
 | Refers to | [`.plan()`](dot-plan.md), [`RoBTT()`](RoBTT.md), [`interval_log_mass()`](interval_log_mass.md), [`kernel()`](kernel.md) |
 | Referred to by | none |
-| Name also occurs in | none |
 
 ## Model and estimand of the joint target
 

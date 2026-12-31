@@ -7,6 +7,7 @@ Edit the documentation above each definition in the source files.
 **Name also occurs in** searches by name. It does not identify calls.
 It lists R functions whose bodies or defaults contain the symbol or exact string
 (also with a `C_` prefix) and native files containing the unqualified word.
+Pages of Stan blocks omit it.
 
 ## R/fit.R
 
