@@ -12,9 +12,8 @@
   .choice(event, c(names(.components),"student","normal"), "event")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Project a joint posterior population
 #'
 #' `summary.RoBTT()`, `coef.RoBTT()`, `predict.RoBTT()` and posterior
@@ -50,10 +49,7 @@
 #' @param event Optional alternative or family.
 #' @param n,seed Optional resample size and seed.
 #' @return A joint posterior projection.
-#' @name tt_samples
 #' @noRd
-NULL
-
 tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
   .require_fit(object)
   if (is.null(quantities)) quantities <- .quantities
@@ -61,9 +57,8 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
                          event=.conditions(event), n=n, seed=seed)
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Posterior means of effect and precision share
 #'
 #' Report two coefficients for `print.RoBTT()`.
@@ -81,10 +76,7 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #' @param object Current fit.
 #' @param ... Unused.
 #' @return Named posterior means.
-#' @name coef.RoBTT
 #' @noRd
-NULL
-
 coef.RoBTT <- function(object, ...) {
   .no_dots(...)
   table <- BayesTools::bt_summary(tt_samples(object, c("delta","rho")), numeric())
@@ -106,9 +98,8 @@ print.RoBTT <- function(x, ...) {
   peak + log(sum(exp(x-peak)))
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Evidence for a set of models against its complement
 #'
 #' `.inclusion_table()` compares declared roles. `.model_table()`
@@ -157,9 +148,8 @@ print.RoBTT <- function(x, ...) {
   paste0(if (logBF) "log_", if (BF01) "BF01" else "BF10")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Inclusion probabilities and counts
 #'
 #' `check_setup()` reports prior probabilities. `summary.RoBTT()`
@@ -170,12 +160,11 @@ print.RoBTT <- function(x, ...) {
 #' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
-#' The convention for counting models with zero prior weight is
-#' Not stated.
+#' Not stated in the public help is whether zero-weight models count
+#' toward `n_models`. The implementation counts all declarations in \eqn{A}.
 #'
 #' @section Derivation:
-#' 1. Form `active` from the role flags in `plan`. `n_models` sums
-#'    the flags, including any with zero weight. `only_present` keeps
+#' 1. Sum the role flags in `active` for the count. `only_present` keeps
 #'    axes with at least one positive prior weight in the alternative.
 #' 2. Sum `weights` and, if fitted, `posterior` over that mask. Use
 #'    `.bayes_factor()` on the same partition. `.model_table()` uses
@@ -276,9 +265,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   vapply(probs, format, "", trim=TRUE, digits=15L, scientific=0L, decimal.mark=".")
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Weighted posterior moments and quantiles
 #'
 #' `summary.RoBTT()` uses the same estimators for all population selections.
@@ -420,9 +408,8 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
   res
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Select populations for posterior inference
 #'
 #' Supply model, hypothesis, parameter or diagnostic tables.
@@ -462,10 +449,7 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' @param short_name,remove_spike_0 Label options.
 #' @param ... Unused.
 #' @return A set of summary tables.
-#' @name summary.RoBTT
 #' @noRd
-NULL
-
 summary.RoBTT <- function(object, type="ensemble", conditional=FALSE, group_estimates=FALSE,
                           probs=c(.025,.975), logBF=FALSE, BF01=FALSE, short_name=FALSE,
                           remove_spike_0=FALSE, ...) {
@@ -610,7 +594,38 @@ check_RoBTT <- function(fit) {
   sprintf("%s, %s = %s", phrase, symbol, value)
 }
 
-# Report `.bayes_factor()` and `.estimates()` from `summary.RoBTT()`, using the conditional nu row if its ensemble mean is infinite.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Interpret inclusion evidence and posterior estimates
+#'
+#' Summarize the comparisons returned by `summary.RoBTT()`.
+#'
+#' @section Model and estimand of the reported comparison:
+#' For each alternative with positive prior mass, interpret the inclusion
+#' log Bayes factor \eqn{b=\log B_{10}} and report a posterior mean and
+#' central 95% credible interval when available.
+#'
+#' @section Derivation:
+#' 1. Among positive-weight models, `.is_standard_comparison()` uses
+#'    the usual labels only if every null and no alternative has the
+#'    reference law (a point at \eqn{\delta=0} or \eqn{\rho=1/2}, or
+#'    Normal errors). Otherwise name the declared roles.
+#' 2. Without a competing null, report no test. For finite \eqn{b},
+#'    `.interpret_bf_phrase()` treats numerical zero as no evidence.
+#'    The sign gives direction. Evidence is strong for \eqn{|b|>\log 10},
+#'    moderate for \eqn{\log 3<|b|\le\log 10} and weak otherwise.
+#' 3. Use the ensemble mean and quantiles at 0.025 and 0.975. If the
+#'    mean of \eqn{\nu} is unavailable or infinite, use its alternative
+#'    row instead. Omit estimates whose selected mean is nonfinite.
+#'
+#' @section What must not change:
+#' Select the mean and both interval limits from the same population.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-ensemble.R`
+#' @noRd
 interpret.RoBTT <- function(object, ...) {
   .require_fit(object)
   .no_dots(...)
