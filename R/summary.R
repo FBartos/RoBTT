@@ -884,8 +884,10 @@ check_RoBTT <- function(fit) {
 #' None recorded
 #' @section Checks:
 #' `tests/testthat/test-compatibility.R` and `tests/testthat/test-ensemble.R`
+#' @name interpret.RoBTT
 #' @noRd
-# Report `.bayes_factor()` and `.estimates()` from `summary.RoBTT()`, using the conditional nu row if its ensemble mean is infinite.
+NULL
+
 #' Interpret the results of a RoBTT ensemble
 #'
 #' Describe the evidence and estimates for the alternatives with positive

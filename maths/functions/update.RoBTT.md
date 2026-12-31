@@ -18,12 +18,16 @@ $`p'_m=a_m Z_m/\sum_k a_k Z_k`$, with component evidences $`Z_m`$.
 
 ## Derivation
 
-1. Divide `prior_weights` by their maximum and then by the sum of
-   the scaled weights. The maximum cancels, giving
-   $`w'_m=a_m/\sum_k a_k`$. Otherwise keep the saved probabilities.
-2. Only requested refits replace component results. Pass `weights`
-   and `results` to [`.assemble()`](dot-assemble.md). The normalizer of the prior
-   weights cancels in the posterior ratio.
+1. Normalize `prior_weights` of positive total mass to
+   $`w'_m=a_m/\sum_k a_k`$, or keep the saved probabilities.
+2. A non-NULL `chains`, `iter`, `warmup`, `thin` or `control`, or any
+   explicit `seed` (including NULL), requests a fresh fit of all models.
+   Otherwise, with no new weights and `refit_failed = TRUE`, retry
+   only models flagged by `.component_issues()` under the revised checks.
+   Upgrading from `min` to `all` requires refitting every model and,
+   for retries, specifying `refit_failed = TRUE` explicitly.
+3. Pass the resulting records and probabilities to [`.assemble()`](dot-assemble.md).
+   The common prior normalizer cancels in the posterior ratio.
 
 ## What must not change
 

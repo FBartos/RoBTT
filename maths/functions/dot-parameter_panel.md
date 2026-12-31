@@ -17,7 +17,7 @@ For the full ensemble or the alternative of `id`, let $`E`$
 be the selected models. Write $`b_m`$ for the model probabilities
 under the prior or posterior, $`C`$ for models with a continuous
 quantity and $`x_m`$ for the fixed values in other models.
-The displayed density and atom probabilities are
+The target density and atom probabilities are
 
 ```math
 a_m=\frac{b_m}{\sum_{k\in E}b_k},\quad f(x)=\sum_{m\in E\cap C}a_m f_m(x),\quad P(X=x)=\sum_{m\in E\setminus C}a_m\mathbf{1}_{x_m=x}.
@@ -39,14 +39,16 @@ to the random variable before estimating the density.
    clips to support and uses 512 equally spaced points.
 3. For each continuous model `.kernel_density()` passes its draws,
    grid and reflection limits to `BayesTools::bt_reflect_kde()`.
-   `.quantity_support()` uses shifted law limits for tested
-   parameters, nonnegative ranges for SDs and variance, and the
-   real line for locations and log ratios. [`.prior_density()`](dot-prior_density.md)
-   evaluates the analytical overlay. Multiply each curve by
-   its corresponding mass and sum pointwise.
-4. `.point_masses()` sums weights at equal positions. Normal
-   models have $`\nu=\infty`$, represented by a separate tick.
-   Send the lines and spikes to `BayesTools::bt_plot_spec()`.
+   Use law limits for delta and rho, add two for Student df, and
+   use the nonnegative half-line for SDs and variance and the real
+   line for locations and log ratios. These generic limits can put
+   density outside a restricted midpoint, variance or log-ratio support.
+   Weight the estimates and the analytical curves from [`.prior_density()`](dot-prior_density.md)
+   by their respective model probabilities and sum pointwise.
+4. `.point_masses()` sums weights at equal display positions.
+   With only atoms, the panel places Normal $`\nu=\infty`$ at
+   10.96 and labels the largest position `Inf`, merging a Student
+   atom at 10.96 or mislabelling one above it.
 
 ## What must not change
 

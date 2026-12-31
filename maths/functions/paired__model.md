@@ -8,15 +8,17 @@ component of [`RoBTT()`](RoBTT.md). Parameter definitions follow the RoBTT help.
 | --- | --- |
 | Stan block | `paired::model` in [inst/stan/paired.stan](../../inst/stan/paired.stan) |
 | Refers to | [`.plan()`](dot-plan.md), [`RoBTT()`](RoBTT.md), [`interval_log_mass()`](interval_log_mass.md), [`kernel()`](kernel.md) |
-| Referred to by | none |
+| Referred to by | [`.assemble()`](dot-assemble.md) |
 
 ## Model and estimand of the joint target
 
 Before exclusion the groups have means $`m_g`$, SDs $`\sigma_g`$
 and independent observations $`Y_{gi}=m_g+s_g Z_{gi}`$.
 The standardized errors have a common standard Normal or Student
-law with density $`f`$ and CDF $`F`$. Condition on the resolved
-windows $`[L_g,U_g]`$ and retained sizes $`n_g`$.
+law with density $`f`$ and CDF $`F`$. Treat the windows
+$`[L_g,U_g]`$ and retained sizes $`n_g`$ as fixed inputs.
+For SD-based windows the likelihood plugs in the limits estimated
+from the original sample and omits the distribution of those limits.
 The midpoint is $`\mu=(m_1+m_2)/2`$, the reference variance is
 $`v=2/(\sigma_1^{-2}+\sigma_2^{-2})`$, and $`\rho`$ is group
 one's fraction of total precision. The standardized effect is
@@ -81,8 +83,8 @@ expanding the squares gives the untruncated group log density
 -n_g[\log(2\pi)/2+\log s_g]-[Q_g+n_g(\bar y_g-m_g)^2]/(2s_g^2).
 ```
 
-**Step 5.** Divide each density by [`interval_log_mass()`](interval_log_mass.md) on the probability
-scale. The log correction in each group is
+**Step 5.** Subtract the value returned by [`interval_log_mass()`](interval_log_mass.md) from each
+retained observation's log density. The group correction is
 
 ```math
 -n_g\log[F((U_g-m_g)/s_g)-F((L_g-m_g)/s_g)].

@@ -27,7 +27,9 @@ is of order $`\sqrt e`$.
 
 **Step 2.** At fixed shape, a peak of height of order $`e^{-n/2}`$
 has location width of order $`\sqrt e`$. Integration against
-a bounded location density gives order $`e^{-(n-1)/2}`$.
+a bounded location density gives at most order $`e^{-(n-1)/2}`$.
+The peak attains this order if the density stays bounded away
+from zero in a neighborhood of the peak.
 
 **Step 3.** A density of order $`x^{r-1}`$ at distance $`x`$ from an
 endpoint has boundary order $`r`$. `BayesTools::bt_law_end_asymp()`
@@ -43,7 +45,7 @@ the local power integral converges when
 **Step 4.** `order` uses zero for the inverse variance contribution and
 infinity if variance is bounded away from zero. A fixed or
 restricted share can exclude this path. For a singleton the
-likelihood exponent after location integration is zero.
+bound after location integration is $`O(1)`$.
 
 ## What must not change
 

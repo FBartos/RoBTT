@@ -301,14 +301,6 @@ is.RoBTT <- function(x) {
     problems=problems, population=population, storage=results))
 }
 
-# The SD of a group of n equal observations can approach zero while that of the
-# other group cannot. The share e of the other group in the precision and the
-# reference variance then approach zero together. Integrated over the mean, the
-# likelihood is at most e^(-(n - 1) / 2). The prior mass of the variances is
-# e^(r + s), with r from 'prior_rho' and s from 'prior_sigma2', which is zero
-# for the inverse variance. The bound does not hold if the value is an end of
-# 'prior_mu' with an unbounded density, which is refused, as the SD can also
-# approach zero with the degrees of freedom of a Student model.
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
 # Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Boundary check for a constant group
@@ -385,10 +377,6 @@ is.RoBTT <- function(x) {
   invisible(NULL)
 }
 
-# Requiring at most two-thirds identical observations per group bounds
-# the Student likelihood uniformly across both truncated and untruncated
-# models and guarantees a proper posterior for all admitted priors. A single
-# observation equal to them adds one to their number.
 # MODEL AND ESTIMAND: ask the maintainer before changing them.
 # Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Multiplicity limit for Student observations

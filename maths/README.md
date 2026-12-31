@@ -53,6 +53,7 @@ Pages of Stan blocks omit it.
 | [`.inclusion_table()`](functions/dot-inclusion_table.md) | Inclusion probabilities and counts |
 | [`.estimates()`](functions/dot-estimates.md) | Weighted posterior moments and quantiles |
 | [`summary.RoBTT()`](functions/summary.RoBTT.md) | Select populations for posterior inference |
+| [`interpret.RoBTT()`](functions/interpret.RoBTT.md) | Interpret inclusion evidence and posterior estimates |
 
 ## inst/stan/paired.stan
 

@@ -12,8 +12,8 @@
 
 ## Model and estimand of the retained sample
 
-For independent Normal or Student observations in group $`g`$,
-condition on the interval from [`.window()`](dot-window.md). For the retained set
+For group $`g`$, retain observations inside the interval from
+[`.window()`](dot-window.md). For the retained set
 $`I_g`$ return `N`, `average` and `ss` given by
 
 ```math

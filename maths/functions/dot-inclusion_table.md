@@ -21,13 +21,12 @@ the inclusion probabilities are
 P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.
 ```
 
-The convention for counting models with zero prior weight is
-Not stated.
+The implementation counts every model in $`A`$, including those
+with zero prior weight. This convention is **Not stated** in the help.
 
 ## Derivation
 
-1. Form `active` from the role flags in `plan`. `n_models` sums
-   the flags, including any with zero weight. `only_present` keeps
+1. Sum the role flags in `active` for the count. `only_present` keeps
    axes with at least one positive prior weight in the alternative.
 2. Sum `weights` and, if fitted, `posterior` over that mask. Use
    [`.bayes_factor()`](dot-bayes_factor.md) on the same partition. `.model_table()` uses

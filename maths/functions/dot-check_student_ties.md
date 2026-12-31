@@ -25,19 +25,20 @@ At fixed nonzero distance the Student kernel contributes
 $`s^{-1}(1+c/s^2)^{-(\nu+1)/2}=O(s^\nu)`$ for $`c>0`$.
 
 **Step 2.** The limiting power as $`\nu`$ decreases to two is
-$`2(n-k)-k`$. Allow one more peak factor if `joined` is true.
+$`2(n-k)-k`$. For comparable scales, a singleton at the same
+peak adds a factor of order $`s^{-1}`$. The flag `joined` marks
+a singleton matching a value with multiplicity `max_tie`.
 Requiring a nonnegative power gives the count rule
 
 ```math
 3k\le 2n-\mathbf{1}_{\rm joined}.
 ```
 
-`max_tie` is the maximum of the tabulated multiplicities.
-
 ## What must not change
 
-Apply the rule if any Student model is present. It is a conservative
-screen even when the prior fixes the degrees of freedom.
+Apply the rule to every Student family, even with fixed degrees of freedom.
+The screen can admit infinite evidence when distinct group means approach
+distinct observed values as both scales collapse at $`\nu\downarrow 2`$.
 
 ## Decisions
 

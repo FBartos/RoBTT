@@ -12,7 +12,10 @@ Report two coefficients for `print.RoBTT()`.
 
 ## Model and estimand of the coefficients
 
-For the full two-group ensemble take $`X=(\delta,\rho)`$.
+Report the full ensemble posterior mean of $`X=(\delta,\rho)`$.
+
+## Derivation
+
 Summing $`\sum_{mi}a_{mi}X_{mi}`$ with the weights of [`tt_samples()`](tt_samples.md)
 gives the mean columns from `BayesTools::bt_summary()` on these
 two coordinates with no requested quantiles.

@@ -33,7 +33,8 @@ a distance or any finite endpoint selects truncation.
 ## What must not change
 
 Compute the endpoints once before removing observations. The common
-sample SD includes between-group variation.
+sample SD includes between-group variation. Fitting and prediction
+hold the estimated limits fixed.
 
 ## Decisions
 

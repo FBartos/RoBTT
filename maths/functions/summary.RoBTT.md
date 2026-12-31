@@ -7,7 +7,7 @@ Supply model, hypothesis, parameter or diagnostic tables.
 | --- | --- |
 | Function | `summary.RoBTT()` in [R/summary.R](../../R/summary.R) |
 | Refers to | [`.bayes_factor()`](dot-bayes_factor.md), [`.estimates()`](dot-estimates.md), [`.inclusion_table()`](dot-inclusion_table.md) |
-| Referred to by | [`.estimates()`](dot-estimates.md), [`.inclusion_table()`](dot-inclusion_table.md), [`tt_samples()`](tt_samples.md) |
+| Referred to by | [`.estimates()`](dot-estimates.md), [`.inclusion_table()`](dot-inclusion_table.md), [`interpret.RoBTT()`](interpret.RoBTT.md), [`tt_samples()`](tt_samples.md) |
 | Name also occurs in | `.summary_record()` |
 
 ## Model and estimand of conditional summaries

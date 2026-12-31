@@ -14,8 +14,9 @@ corresponding joint inputs from [`tt_samples()`](tt_samples.md).
 ## Model and estimand of a predictive pair
 
 Let $`E`$ select a declared alternative, a family or all models.
-Write $`f_{gm}^W`$ for the window-normalized density of group
-$`g`$ in model $`m`$. Conditional independence gives
+Write $`f_{gm}^W`$ for the density of group $`g`$ in model
+$`m`$ truncated to its fitted window, including when its endpoints
+were estimated from the original sample. Conditional independence gives
 
 ```math
 p(y'_1,y'_2\mid y,E)=\sum_{m\in E}P(m\mid y,E)\int f_{1m}^W(y'_1\mid\theta)f_{2m}^W(y'_2\mid\theta)\,dP(\theta\mid y,m).

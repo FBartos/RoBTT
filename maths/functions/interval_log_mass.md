@@ -23,11 +23,11 @@ $`Z`$ of CDF $`F`$, compute $`\log P(L\le Y\le U)`$.
 P(L\le Y\le U)=F(b)-F(a)=F(-a)-F(-b).
 ```
 
-`low, high` are $`(-b,-a)`$ for an infinite upper bound
-or a window to the right of the mean, otherwise $`(a,b)`$.
-
-**Step 2.** For one finite end the lower probability is zero. Otherwise
-`log_diff_exp(hi, lo)` subtracts the probabilities on the log scale.
+**Step 2.** For two finite ends, use $`(-b,-a)`$ as `low` and `high` when
+$`L\ge\mu`$, otherwise $`(a,b)`$. Apply `log_diff_exp(hi, lo)`
+to their log CDFs in descending order. With only one finite end,
+ignore the placeholder `low` and return $`\log F(-a)`$ for a
+lower limit or $`\log F(b)`$ for an upper limit.
 
 **Step 3.** For Student $`\nu=2+\mathrm{theta}_5`$, the density is even,
 so $`f'(0)=0`$. Near zero `student_log_probability()` uses

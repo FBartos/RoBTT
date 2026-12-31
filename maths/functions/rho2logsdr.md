@@ -14,6 +14,9 @@
 
 With group one's share of precision $`\rho`$, the ratio of
 variances is $`\sigma_2^2/\sigma_1^2=\rho/(1-\rho)`$.
+
+## Derivation
+
 Taking half its log gives `fun`, solving for the share gives `inv`,
 and differentiating with respect to the share gives `jac`.
 

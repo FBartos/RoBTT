@@ -38,7 +38,7 @@ With `lp` and `hp` the log endpoints, `p` is
 \log b+\log[u+(1-u)\exp(\log a-\log b)].
 ```
 
-**Step 3.** `qt` inverts the log probability. Undo `mirror` and return
+**Step 3.** `stats::qt()` inverts the log probability. Undo `mirror` and return
 $`\mu\pm sF^{-1}(\exp p)`$ using minus for reflected draws.
 
 ## What must not change

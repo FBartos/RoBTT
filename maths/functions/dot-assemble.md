@@ -6,14 +6,14 @@
 | | |
 | --- | --- |
 | Function | `.assemble()` in [R/fit.R](../../R/fit.R) |
-| Refers to | [`.plan()`](dot-plan.md), [`RoBTT()`](RoBTT.md), [`update.RoBTT()`](update.RoBTT.md) |
+| Refers to | [`.plan()`](dot-plan.md), [`RoBTT()`](RoBTT.md), [`paired::model`](paired__model.md), [`update.RoBTT()`](update.RoBTT.md) |
 | Referred to by | [`.bayes_factor()`](dot-bayes_factor.md), [`RoBTT()`](RoBTT.md), [`tt_samples()`](tt_samples.md), [`update.RoBTT()`](update.RoBTT.md) |
 | Name also occurs in | `RoBTT()`, `update.RoBTT()` |
 
 ## Model and estimand of model averaging
 
 For independent observations retained within the two group windows,
-let $`L_m`$ be the Normal or Student likelihood in `paired.stan`,
+let $`L_m`$ be the Normal or Student likelihood in [`paired::model`](paired__model.md),
 $`\Pi_m`$ the component prior from [`.plan()`](dot-plan.md) and $`w_m`$ the
 prior model probability. Integrate over free parameters, evaluating
 fixed coordinates at their declared values.
@@ -27,7 +27,7 @@ $`\sum_m p_m P(X\in\cdot\mid y,m)`$.
 
 ## Derivation
 
-**Step 1.** Change variables to the free `z` in `paired.stan`. With joint
+**Step 1.** Change variables to the free `z` in [`paired::model`](paired__model.md). With joint
 log density $`\ell_m`$ including support Jacobians,
 
 ```math

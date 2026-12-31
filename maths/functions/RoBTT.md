@@ -14,7 +14,8 @@ Construct the posterior population used by [`tt_samples()`](tt_samples.md).
 
 Independent Normal or Student groups have a standardized mean
 difference, a precision share and a common tail family. Given the
-retained data, the target joint law of model and parameters is
+retained data and finite positive component evidences, the target
+joint law of model and parameters is
 
 ```math
 P(m,d\theta\mid y)=\frac{w_m L_m(y\mid\theta)\,d\Pi_m(\theta)}{\sum_k w_k\int L_k(y\mid t)\,d\Pi_k(t)}.
