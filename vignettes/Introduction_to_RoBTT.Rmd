@@ -256,7 +256,7 @@ fit_3 <- RoBTT(
 )
 ```
 
-When looking at the individual models we see that the models that previously had Spike(0.5) are now using normal(0, 0.15) prior from 0 to infinity. This indicates the shift from point null to perinull testing. 
+When looking at the individual models we see that the models that previously had Spike(0) as the prior for delta are now using normal(0, 0.15) prior from 0 to infinity. This indicates the shift from point null to perinull testing.
 
 ```{r}
 summary(fit_3, type = "models")
