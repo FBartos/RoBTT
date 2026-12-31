@@ -49,7 +49,6 @@
 #' @param event Optional alternative or family.
 #' @param n,seed Optional resample size and seed.
 #' @return A joint posterior projection.
-#' @name tt_samples
 #' @noRd
 NULL
 
@@ -117,7 +116,9 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #' Report two coefficients for `print.RoBTT()`.
 #'
 #' @section Model and estimand of the coefficients:
-#' For the full two-group ensemble take \eqn{X=(\delta,\rho)}.
+#' Report the full ensemble posterior mean of \eqn{X=(\delta,\rho)}.
+#'
+#' @section Derivation:
 #' Summing \eqn{\sum_{mi}a_{mi}X_{mi}} with the weights of `tt_samples()`
 #' gives the mean columns from `BayesTools::bt_summary()` on these
 #' two coordinates with no requested quantiles.
@@ -129,7 +130,6 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #' @param object Current fit.
 #' @param ... Unused.
 #' @return Named posterior means.
-#' @name coef.RoBTT
 #' @noRd
 NULL
 
@@ -230,12 +230,11 @@ print.RoBTT <- function(x, ...) {
 #' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
-#' The convention for counting models with zero prior weight is
-#' Not stated.
+#' The implementation counts every model in \eqn{A}, including those
+#' with zero prior weight. This convention is **Not stated** in the help.
 #'
 #' @section Derivation:
-#' 1. Form `active` from the role flags in `plan`. `n_models` sums
-#'    the flags, including any with zero weight. `only_present` keeps
+#' 1. Sum the role flags in `active` for the count. `only_present` keeps
 #'    axes with at least one positive prior weight in the alternative.
 #' 2. Sum `weights` and, if fitted, `posterior` over that mask. Use
 #'    `.bayes_factor()` on the same partition. `.model_table()` uses
@@ -549,7 +548,6 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' @param short_name,remove_spike_0 Label options.
 #' @param ... Unused.
 #' @return A set of summary tables.
-#' @name summary.RoBTT
 #' @noRd
 NULL
 
@@ -852,6 +850,38 @@ check_RoBTT <- function(fit) {
   sprintf("%s, %s = %s", phrase, symbol, value)
 }
 
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
+#' Interpret inclusion evidence and posterior estimates
+#'
+#' Summarize the comparisons returned by `summary.RoBTT()`.
+#'
+#' @section Model and estimand of the reported comparison:
+#' For each alternative with positive prior mass, interpret the inclusion
+#' log Bayes factor \eqn{b=\log B_{10}} and report a posterior mean and
+#' central 95% credible interval when available.
+#'
+#' @section Derivation:
+#' 1. Among positive-weight models, `.is_standard_comparison()` uses
+#'    the usual labels only if every null and no alternative has the
+#'    reference law (a point at \eqn{\delta=0} or \eqn{\rho=1/2}, or
+#'    Normal errors). Otherwise name the declared roles.
+#' 2. Without a competing null, report no test. For finite \eqn{b},
+#'    `.interpret_bf_phrase()` treats numerical zero as no evidence.
+#'    The sign gives direction. Evidence is strong for \eqn{|b|>\log 10},
+#'    moderate for \eqn{\log 3<|b|\le\log 10} and weak otherwise.
+#' 3. Use the ensemble mean and quantiles at 0.025 and 0.975. If the
+#'    mean of \eqn{\nu} is unavailable or infinite, use its alternative
+#'    row instead. Omit estimates whose selected mean is nonfinite.
+#'
+#' @section What must not change:
+#' Select the mean and both interval limits from the same population.
+#'
+#' @section Decisions:
+#' None recorded
+#' @section Checks:
+#' `tests/testthat/test-compatibility.R` and `tests/testthat/test-ensemble.R`
+#' @noRd
 # Report `.bayes_factor()` and `.estimates()` from `summary.RoBTT()`, using the conditional nu row if its ensemble mean is infinite.
 #' Interpret the results of a RoBTT ensemble
 #'

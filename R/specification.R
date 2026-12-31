@@ -75,7 +75,8 @@
 #'
 #' @section What must not change:
 #' Compute the endpoints once before removing observations. The common
-#' sample SD includes between-group variation.
+#' sample SD includes between-group variation. Fitting and prediction
+#' hold the estimated limits fixed.
 #'
 #' @section Decisions:
 #' None recorded
@@ -136,8 +137,8 @@
 #' `RoBTT()` supplies these records to each model in the comparison.
 #'
 #' @section Model and estimand of the retained sample:
-#' For independent Normal or Student observations in group \eqn{g},
-#' condition on the interval from `.window()`. For the retained set
+#' For group \eqn{g}, retain observations inside the interval from
+#' `.window()`. For the retained set
 #' \eqn{I_g} return `N`, `average` and `ss` given by
 #' \deqn{n_g=|I_g|,\qquad \bar y_g=\sum_{i\in I_g}y_i/n_g,\qquad Q_g=\sum_{i\in I_g}(y_i-\bar y_g)^2.}
 #' Student models also need the retained individual observations.
@@ -464,6 +465,8 @@ prior_none <- function(prior_weights = 1) {
 #' @section Model and estimand of the log SD ratio:
 #' With group one's share of precision \eqn{\rho}, the ratio of
 #' variances is \eqn{\sigma_2^2/\sigma_1^2=\rho/(1-\rho)}.
+#'
+#' @section Derivation:
 #' Taking half its log gives `fun`, solving for the share gives `inv`,
 #' and differentiating with respect to the share gives `jac`.
 #' \deqn{x=\log(\sigma_2/\sigma_1)=\tfrac12[\log\rho-\log(1-\rho)],\quad \rho=(1+e^{-2x})^{-1},\quad \frac{dx}{d\rho}=\frac{1}{2\rho(1-\rho)}.}
@@ -476,7 +479,6 @@ prior_none <- function(prior_weights = 1) {
 #' @section Checks:
 #' `maths/checks/paired.wl` and `tests/testthat/test-plots.R`
 #' @return Forward, inverse and forward derivative functions.
-#' @name rho2logsdr
 #' @noRd
 NULL
 

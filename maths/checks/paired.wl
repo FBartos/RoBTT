@@ -32,6 +32,7 @@ bound = (k (n (1 - 2 p) + k) + (n - 1) r^2)/n;
 
 checks = {
   "Student variance" -> same[scale^2 moment, sd^2],
+  "reference variance" -> same[2/(1/var1 + 1/var2), v, domain],
   "precision share" -> same[(1/var1)/(1/var1 + 1/var2), rho, domain],
   "midpoint" -> same[(mu1 + mu2)/2, mu],
   "standardized difference" -> same[(mu2 - mu1)/Sqrt[(n1 var1 + n2 var2)/(n1 + n2)], delta, domain],
