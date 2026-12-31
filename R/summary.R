@@ -64,7 +64,9 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #' Report two coefficients for `print.RoBTT()`.
 #'
 #' @section Model and estimand of the coefficients:
-#' For the full two-group ensemble take \eqn{X=(\delta,\rho)}.
+#' Report the full ensemble posterior mean of \eqn{X=(\delta,\rho)}.
+#'
+#' @section Derivation:
 #' Summing \eqn{\sum_{mi}a_{mi}X_{mi}} with the weights of `tt_samples()`
 #' gives the mean columns from `BayesTools::bt_summary()` on these
 #' two coordinates with no requested quantiles.
@@ -160,8 +162,8 @@ print.RoBTT <- function(x, ...) {
 #' its alternative. With prior and posterior probabilities \eqn{w_m,p_m}
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
-#' Not stated in the public help is whether zero-weight models count
-#' toward `n_models`. The implementation counts all declarations in \eqn{A}.
+#' The implementation counts every model in \eqn{A}, including those
+#' with zero prior weight. This convention is **Not stated** in the help.
 #'
 #' @section Derivation:
 #' 1. Sum the role flags in `active` for the count. `only_present` keeps
