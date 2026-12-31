@@ -23,6 +23,8 @@
 #' Visit <https://fbartos.github.io/RoBTT/> for package documentation or
 #' report issues at <https://github.com/FBartos/RoBTT/issues>.
 #' @references \insertAllCited{}
+NULL
+
 .options$max_cores <- 2L
 
 #' Options for RoBTT
@@ -311,8 +313,9 @@ is.RoBTT <- function(x) {
 #' For \eqn{n} identical observations in one group, consider the limit
 #' in which its SD tends to zero while the other SD stays positive and
 #' finite. Check the power of the evidence integral near that limit
-#' under the prior laws in `.plan()`. The admission rule is given in
-#' the RoBTT help.
+#' under the prior laws in `.plan()`. The section on
+#' repeated values in the RoBTT help gives the untruncated Normal default
+#' and an example of a restriction.
 #'
 #' @section Derivation:
 #' 1. Let \eqn{e} be the other group's share of precision. The variance

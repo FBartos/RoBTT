@@ -275,7 +275,6 @@ prior_none <- function(prior_weights = 1) {
 .groups <- c("mu[1]", "mu[2]", "sigma[1]", "sigma[2]")
 .quantities <- c(names(.components), "mu", "sigma2", "pooled_sigma", .groups)
 
-# Support restrictions and point hypotheses are defined at `.plan()`.
 #' Create a prior distribution
 #'
 #' [BayesTools::prior()] is re-exported for specifying priors in [RoBTT()].
@@ -331,7 +330,7 @@ prior_none <- function(prior_weights = 1) {
 #'   `distribution`, `parameters`, `weight`, `lower`, `upper` and `contrast`
 #'   (here `NULL`).
 #' @seealso [prior_none()], [check_setup()], [BayesTools::prior()],
-#'   [BayesTools::plot.bt_law()], [stats::Normal], [stats::Lognormal],
+#'   [Plotting a prior][BayesTools::plot.bt_law], [stats::Normal], [stats::Lognormal],
 #'   [stats::Cauchy], [stats::Beta], [stats::Exponential], [stats::dgamma()].
 #' @examples
 #' # A Normal prior with mean one and SD one
@@ -340,6 +339,9 @@ prior_none <- function(prior_weights = 1) {
 #' p2 <- prior(distribution = "normal", parameters = list(mean = 1, sd = 1),
 #'             truncation = list(lower = 0, upper = Inf))
 #' plot(p1)
+NULL
+
+# Support restrictions and point hypotheses are defined at `.plan()`.
 .check_law <- function(x, id) {
   if (inherits(x, "RoBTT_absent")) {
     if (id=="nu") return(x)
@@ -491,8 +493,8 @@ NULL
 #' larger SD. These SDs describe the populations before truncation.
 #'
 #' @usage rho2logsdr
-#' @format A list of three functions, each taking one numeric argument `x`.
-#' @return `fun` maps a fraction in (0, 1) to the log SD ratio
+#' @return A list of three functions, each taking one numeric argument `x`.
+#'   `fun` maps a fraction in (0, 1) to the log SD ratio
 #'   \eqn{\log(x/(1-x))/2}. `inv`
 #'   maps a log SD ratio back to a fraction. `jac` returns the derivative
 #'   of `fun` evaluated at a fraction.

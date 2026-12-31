@@ -233,7 +233,8 @@ print.RoBTT <- function(x, ...) {
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
 #' The implementation counts every model in \eqn{A}, including those
-#' with zero prior weight. This convention is **Not stated** in the help.
+#' with zero prior weight. See the table columns in the help of
+#' `summary.RoBTT()`.
 #'
 #' @section Derivation:
 #' 1. Sum the role flags in `active` for the count. `only_present` keeps
@@ -612,9 +613,10 @@ NULL
 #' estimates renormalize these probabilities separately for each alternative.
 #' The estimates include point masses. Positive Normal model mass implies
 #' an infinite posterior mean and undefined SD (`NaN`) for `nu`. Quantiles
-#' can also be infinite. With the default hypotheses, `conditional = TRUE`
-#' gives a Student-only estimate of `nu`. See [tt_samples()] for the scales
-#' of all ten quantities.
+#' can also be infinite. Without truncation the default hypotheses give a
+#' Student-only estimate of `nu` with `conditional = TRUE`. With truncation
+#' the default ensemble contains only Normal models, and the row of `nu` is
+#' omitted. See [tt_samples()] for the scales of all ten quantities.
 #'
 #' An inclusion Bayes factor compares the declared alternative with the
 #' declared null. A model Bayes factor compares one model with all the
@@ -903,8 +905,9 @@ NULL
 #' posterior means with central 95% credible intervals. When the mean of
 #' `nu` is infinite, the text uses the estimate conditional on the declared
 #' `nu` alternative. It omits the estimate if that mean is also nonfinite.
-#' With the default hypotheses, evidence for outliers compares Student
-#' and Normal likelihoods. It does not identify individual outliers.
+#' Without truncation the default comparison for outliers is Student versus
+#' Normal. With truncation there is no default comparison for outliers. The
+#' text does not identify individual outliers.
 #'
 #' The larger of the Bayes factor and its reciprocal determines the
 #' description of the evidence. Values above 10 give strong evidence,

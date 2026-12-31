@@ -108,9 +108,10 @@ posterior probability divided equally among its draws. Conditional
 estimates renormalize these probabilities separately for each alternative.
 The estimates include point masses. Positive Normal model mass implies
 an infinite posterior mean and undefined SD (\code{NaN}) for \code{nu}. Quantiles
-can also be infinite. With the default hypotheses, \code{conditional = TRUE}
-gives a Student-only estimate of \code{nu}. See \code{\link[=tt_samples]{tt_samples()}} for the scales
-of all ten quantities.
+can also be infinite. Without truncation the default hypotheses give a
+Student-only estimate of \code{nu} with \code{conditional = TRUE}. With truncation
+the default ensemble contains only Normal models, and the row of \code{nu} is
+omitted. See \code{\link[=tt_samples]{tt_samples()}} for the scales of all ten quantities.
 
 An inclusion Bayes factor compares the declared alternative with the
 declared null. A model Bayes factor compares one model with all the

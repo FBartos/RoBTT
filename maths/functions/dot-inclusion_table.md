@@ -22,7 +22,8 @@ P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.
 ```
 
 The implementation counts every model in $`A`$, including those
-with zero prior weight. This convention is **Not stated** in the help.
+with zero prior weight. See the table columns in the help of
+[`summary.RoBTT()`](summary.RoBTT.md).
 
 ## Derivation
 

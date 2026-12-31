@@ -75,6 +75,6 @@ plot(p1)
 }
 \seealso{
 \code{\link[=prior_none]{prior_none()}}, \code{\link[=check_setup]{check_setup()}}, \code{\link[BayesTools:laws]{BayesTools::prior()}},
-\code{\link[BayesTools:bt_law_info]{BayesTools::plot.bt_law()}}, \link[stats:Normal]{stats::Normal}, \link[stats:Lognormal]{stats::Lognormal},
+\link[BayesTools:bt_law_info]{Plotting a prior}, \link[stats:Normal]{stats::Normal}, \link[stats:Lognormal]{stats::Lognormal},
 \link[stats:Cauchy]{stats::Cauchy}, \link[stats:Beta]{stats::Beta}, \link[stats:Exponential]{stats::Exponential}, \code{\link[stats:GammaDist]{stats::dgamma()}}.
 }

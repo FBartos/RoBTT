@@ -5,12 +5,13 @@
 \alias{rho2logsdr}
 \title{Convert the precision fraction to a log standard deviation ratio}
 \format{
-A list of three functions, each taking one numeric argument \code{x}.
+An object of class \code{list} of length 3.
 }
 \usage{
 rho2logsdr
 }
 \value{
+A list of three functions, each taking one numeric argument \code{x}.
 \code{fun} maps a fraction in (0, 1) to the log SD ratio
 \eqn{\log(x/(1-x))/2}. \code{inv}
 maps a log SD ratio back to a fraction. \code{jac} returns the derivative

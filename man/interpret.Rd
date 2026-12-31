@@ -26,8 +26,9 @@ The text reports inclusion Bayes factors and model-averaged
 posterior means with central 95\% credible intervals. When the mean of
 \code{nu} is infinite, the text uses the estimate conditional on the declared
 \code{nu} alternative. It omits the estimate if that mean is also nonfinite.
-With the default hypotheses, evidence for outliers compares Student
-and Normal likelihoods. It does not identify individual outliers.
+Without truncation the default comparison for outliers is Student versus
+Normal. With truncation there is no default comparison for outliers. The
+text does not identify individual outliers.
 
 The larger of the Bayes factor and its reciprocal determines the
 description of the evidence. Values above 10 give strong evidence,

@@ -15,8 +15,9 @@
 For $`n`$ identical observations in one group, consider the limit
 in which its SD tends to zero while the other SD stays positive and
 finite. Check the power of the evidence integral near that limit
-under the prior laws in [`.plan()`](dot-plan.md). The admission rule is given in
-the RoBTT help.
+under the prior laws in [`.plan()`](dot-plan.md). The section on
+repeated values in the RoBTT help gives the untruncated Normal default
+and an example of a restriction.
 
 ## Derivation
 
