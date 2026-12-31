@@ -1,8 +1,7 @@
 # Generate new observations from the same paired source row. When a
 # sampling window is present, prediction is conditional on retention.
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Draw a retained observation from one group
 #'
 #' `predict.RoBTT()` applies inverse probability sampling to each row.
@@ -25,7 +24,7 @@
 #'    `u` uniform on \eqn{(0,1)} requires probability \eqn{a+u(b-a)}.
 #'    With `lp` and `hp` the log endpoints, `p` is
 #'    \deqn{\log b+\log[u+(1-u)\exp(\log a-\log b)].}
-#' 3. `qt` inverts the log probability. Undo `mirror` and return
+#' 3. `stats::qt()` inverts the log probability. Undo `mirror` and return
 #'    \eqn{\mu\pm sF^{-1}(\exp p)} using minus for reflected draws.
 #'
 #' @section What must not change:
@@ -64,9 +63,8 @@
   value
 }
 
-# MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-# BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-# same quantities.
+# MODEL AND ESTIMAND: ask the maintainer before changing them.
+# Record the decision in BayesToolsVerse (.agents/decisions/).
 #' Joint posterior prediction for both groups
 #'
 #' Generate the next retained observation in each group or return the
@@ -74,8 +72,9 @@
 #'
 #' @section Model and estimand of a predictive pair:
 #' Let \eqn{E} select a declared alternative, a family or all models.
-#' Write \eqn{f_{gm}^W} for the window-normalized density of group
-#' \eqn{g} in model \eqn{m}. Conditional independence gives
+#' Write \eqn{f_{gm}^W} for the density of group \eqn{g} in model
+#' \eqn{m} truncated to its fitted window, including when its endpoints
+#' were estimated from the original sample. Conditional independence gives
 #' \deqn{p(y'_1,y'_2\mid y,E)=\sum_{m\in E}P(m\mid y,E)\int f_{1m}^W(y'_1\mid\theta)f_{2m}^W(y'_2\mid\theta)\,dP(\theta\mid y,m).}
 #'
 #' @section Derivation:
@@ -99,10 +98,7 @@
 #' @param event Optional conditioning event.
 #' @param type Response pairs or parameter rows.
 #' @return Two response columns with provenance or the input projection.
-#' @name predict.RoBTT
 #' @noRd
-NULL
-
 predict.RoBTT <- function(object, ..., n=1000L, seed=NULL, event=NULL, type="response") {
   .require_fit(object)
   .no_dots(...)
