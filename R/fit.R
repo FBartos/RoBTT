@@ -485,6 +485,7 @@ is.RoBTT <- function(x) {
 #' @param chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent Fit settings.
 #' @param ... Optional progress integration.
 #' @return A locked model ensemble.
+#' @name RoBTT
 #' @noRd
 NULL
 
@@ -702,6 +703,7 @@ RoBTT <- function(x1=NULL, x2=NULL,
 #' @param chains,iter,warmup,thin,parallel,control,convergence_checks,save,seed,silent Revised settings.
 #' @param ... Optional progress integration.
 #' @return A new locked fit.
+#' @name update.RoBTT
 #' @noRd
 NULL
 

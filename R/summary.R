@@ -49,6 +49,7 @@
 #' @param event Optional alternative or family.
 #' @param n,seed Optional resample size and seed.
 #' @return A joint posterior projection.
+#' @name tt_samples
 #' @noRd
 NULL
 
@@ -130,6 +131,7 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #' @param object Current fit.
 #' @param ... Unused.
 #' @return Named posterior means.
+#' @name coef.RoBTT
 #' @noRd
 NULL
 
@@ -548,6 +550,7 @@ check_setup <- function(prior_delta=prior("cauchy",list(0,1/sqrt(2))),
 #' @param short_name,remove_spike_0 Label options.
 #' @param ... Unused.
 #' @return A set of summary tables.
+#' @name summary.RoBTT
 #' @noRd
 NULL
 

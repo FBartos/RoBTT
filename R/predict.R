@@ -98,6 +98,7 @@
 #' @param event Optional conditioning event.
 #' @param type Response pairs or parameter rows.
 #' @return Two response columns with provenance or the input projection.
+#' @name predict.RoBTT
 #' @noRd
 NULL
 

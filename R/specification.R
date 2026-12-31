@@ -479,6 +479,7 @@ prior_none <- function(prior_weights = 1) {
 #' @section Checks:
 #' `maths/checks/paired.wl` and `tests/testthat/test-plots.R`
 #' @return Forward, inverse and forward derivative functions.
+#' @name rho2logsdr
 #' @noRd
 NULL
 
