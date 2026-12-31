@@ -1,9 +1,8 @@
 functions {
   // The R compiler supplies the normalized log density at a reference
   // point. Recenter the kernel there, including for truncated priors.
-  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-  // same quantities.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them.
+  // Record the decision in BayesToolsVerse (.agents/decisions/).
   //' Scalar prior log densities before truncation
   //'
   //' The transformed data and model blocks use the same `kernel()`.
@@ -69,9 +68,8 @@ functions {
 
   // Subtract lower-tail probabilities in the nearer tail. Reflection
   // also handles an interval truncated on just one side.
-  // MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-  // BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-  // same quantities.
+  // MODEL AND ESTIMAND: ask the maintainer before changing them.
+  // Record the decision in BayesToolsVerse (.agents/decisions/).
   //' Retention probability for one group
   //'
   //' The likelihood uses this normalizer once per retained observation.
@@ -83,10 +81,11 @@ functions {
   //' @section Derivation:
   //' 1. Set \eqn{a=(L-\mu)/s,\ b=(U-\mu)/s}. Symmetry gives
   //'    \deqn{P(L\le Y\le U)=F(b)-F(a)=F(-a)-F(-b).}
-  //'    `low, high` are \eqn{(-b,-a)} for an infinite upper bound
-  //'    or a window to the right of the mean, otherwise \eqn{(a,b)}.
-  //' 2. For one finite end the lower probability is zero. Otherwise
-  //'    `log_diff_exp(hi, lo)` subtracts the probabilities on the log scale.
+  //' 2. For two finite ends, use \eqn{(-b,-a)} as `low` and `high` when
+  //'    \eqn{L\ge\mu}, otherwise \eqn{(a,b)}. Apply `log_diff_exp(hi, lo)`
+  //'    to their log CDFs in descending order. With only one finite end,
+  //'    ignore the placeholder `low` and return \eqn{\log F(-a)} for a
+  //'    lower limit or \eqn{\log F(b)} for an upper limit.
   //' 3. For Student \eqn{\nu=2+\mathrm{theta}_5}, the density is even,
   //'    so \eqn{f'(0)=0}. Near zero `student_log_probability()` uses
   //'    \eqn{F(x)=1/2+xf(0)+O(x^3)} before taking logs.
@@ -184,9 +183,8 @@ transformed parameters {
   group_mean[1] = theta[1] - 0.5 * theta[3] * pooled;
   group_mean[2] = theta[1] + 0.5 * theta[3] * pooled;
 }
-// MODEL AND ESTIMAND: ask the maintainer before changing them, and record the decision in
-// BayesToolsVerse (.agents/decisions/). The computation may change if it still returns the
-// same quantities.
+// MODEL AND ESTIMAND: ask the maintainer before changing them.
+// Record the decision in BayesToolsVerse (.agents/decisions/).
 //' Joint density of an independent two-group comparison
 //'
 //' The sampler and `.stan_target()` use the same density for each
@@ -196,8 +194,10 @@ transformed parameters {
 //' Before exclusion the groups have means \eqn{m_g}, SDs \eqn{\sigma_g}
 //' and independent observations \eqn{Y_{gi}=m_g+s_g Z_{gi}}.
 //' The standardized errors have a common standard Normal or Student
-//' law with density \eqn{f} and CDF \eqn{F}. Condition on the resolved
-//' windows \eqn{[L_g,U_g]} and retained sizes \eqn{n_g}.
+//' law with density \eqn{f} and CDF \eqn{F}. Treat the windows
+//' \eqn{[L_g,U_g]} and retained sizes \eqn{n_g} as fixed inputs.
+//' For SD-based windows the likelihood plugs in the limits estimated
+//' from the original sample and omits the distribution of those limits.
 //' The midpoint is \eqn{\mu=(m_1+m_2)/2}, the reference variance is
 //' \eqn{v=2/(\sigma_1^{-2}+\sigma_2^{-2})}, and \eqn{\rho} is group
 //' one's fraction of total precision. The standardized effect is
@@ -234,8 +234,8 @@ transformed parameters {
 //'    equal to \eqn{\bar y_g} and `ss` equal to \eqn{Q_g=\sum_i(y_{gi}-\bar y_g)^2},
 //'    expanding the squares gives the untruncated group log density
 //'    \deqn{-n_g[\log(2\pi)/2+\log s_g]-[Q_g+n_g(\bar y_g-m_g)^2]/(2s_g^2).}
-//' 5. Divide each density by `interval_log_mass()` on the probability
-//'    scale. The log correction in each group is
+//' 5. Subtract the log retention probability from `interval_log_mass()`
+//'    once per retained observation. The group correction is
 //'    \deqn{-n_g\log[F((U_g-m_g)/s_g)-F((L_g-m_g)/s_g)].}
 //'
 //' @section What must not change:
@@ -250,7 +250,6 @@ transformed parameters {
 //' `tests/testthat/test-maths-s2.R`
 //' @param z Unconstrained coordinates of free laws.
 //' @return Joint log density accumulated in `target`.
-//' @name model
 //' @noRd
 model {
   for (j in 1:P) {
