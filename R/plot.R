@@ -12,9 +12,13 @@
 .law_shift <- function(id) if (id=="nu") 2 else 0
 
 # Supply reflection limits for `.parameter_panel()` and `.diagnostic_panels()`.
-.quantity_support <- function(id, law) {
-  if (id %in% names(.components)) return(c(law$lower,law$upper) + .law_shift(id))
-  if (id %in% c("pooled_sigma","sigma2","sigma[1]","sigma[2]")) c(0,Inf) else c(-Inf,Inf)
+# Parameters with a prior have its limits.
+.quantity_support <- function(id, law, transform=FALSE) {
+  if (id %in% c(names(.components),"mu","sigma2")) {
+    limits <- c(law$lower,law$upper) + .law_shift(id)
+    return(if (transform) rho2logsdr$fun(limits) else limits)
+  }
+  if (id %in% c("pooled_sigma","sigma[1]","sigma[2]")) c(0,Inf) else c(-Inf,Inf)
 }
 
 # Continuous component estimate defined at `.parameter_panel()`.
@@ -69,10 +73,10 @@
 #'    clips to support and uses 512 equally spaced points.
 #' 3. For each continuous model `.kernel_density()` passes its draws,
 #'    grid and reflection limits to `BayesTools::bt_reflect_kde()`.
-#'    Use law limits for delta and rho, add two for Student df, and
-#'    use the nonnegative half-line for SDs and variance and the real
-#'    line for locations and log ratios. These generic limits can put
-#'    density outside a restricted midpoint, variance or log-ratio support.
+#'    `.quantity_support()` gives the limits of the prior of delta, rho, the
+#'    midpoint and the variance, adds two for Student df and transforms
+#'    those of rho to the log SD ratio. SDs use the nonnegative half-line and
+#'    group means the real line.
 #'    Weight the estimates and the analytical curves from `.prior_density()`
 #'    by their respective model probabilities and sum pointwise.
 #' 4. `.point_masses()` sums weights at equal display positions.
@@ -120,7 +124,7 @@
   axis <- list(title=if (transform) "log(Standard deviation ratio)" else .axis_title(id))
   layers <- list()
   if (any(!point)) {
-    supports <- lapply(laws[!point], function(law) if (transform) c(-Inf,Inf) else .quantity_support(id,law))
+    supports <- lapply(laws[!point], function(law) .quantity_support(id,law,transform))
     support <- c(min(vapply(supports,"[[",0,1L)), max(vapply(supports,"[[",0,2L)))
     free <- unlist(rows[!point])
     grid <- .display_grid(values[free], rep(mass$posterior[!point]/lengths(rows[!point]),lengths(rows[!point])), support)
@@ -407,11 +411,10 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #' on the log SD-ratio scale.
 #'
 #' @section Density limits:
-#' The posterior density estimate for `mu` uses the real line and that
-#' for `sigma2` uses the positive half-line. The transformed `rho` density
-#' estimate uses the real line. If a prior restricts these ranges further,
-#' smoothing can show density outside the permitted range. Use [tt_samples()]
-#' for the underlying draws and weights.
+#' The density estimates of parameters with a prior end at its limits, also
+#' for `rho` on the log SD-ratio scale. Those of the group standard deviations
+#' and `pooled_sigma` end at zero, and those of the group means have no limits.
+#' Use [tt_samples()] for the underlying draws and weights.
 #'
 #' @section Fixed degrees of freedom:
 #' The Normal components have infinite degrees of freedom. Their spike stands
@@ -473,8 +476,7 @@ plot.RoBTT <- function(x, parameter="delta", transform_rho=FALSE, conditional=FA
 #' @details Each panel shows the retained chains of one model without
 #' model averaging. Trace plots use iteration numbers after warm-up and
 #' account for thinning. Density plots estimate each chain's density
-#' separately. For `mu` and `sigma2` these estimates may extend beyond
-#' narrower prior bounds. A constant chain gives `RoBTT_diagnostic_error`
+#' separately, within the limits of the prior. A constant chain gives `RoBTT_diagnostic_error`
 #' for density and autocorrelation plots. The `nu` chains show Student
 #' degrees of freedom, including the shift of two.
 #' @return With `"data"`, a `bt_plot_spec` for one panel or a named

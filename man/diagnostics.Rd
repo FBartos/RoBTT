@@ -93,8 +93,7 @@ Use \code{summary(fit, type = "diagnostics")} for numerical diagnostics.
 Each panel shows the retained chains of one model without
 model averaging. Trace plots use iteration numbers after warm-up and
 account for thinning. Density plots estimate each chain's density
-separately. For \code{mu} and \code{sigma2} these estimates may extend beyond
-narrower prior bounds. A constant chain gives \code{RoBTT_diagnostic_error}
+separately, within the limits of the prior. A constant chain gives \code{RoBTT_diagnostic_error}
 for density and autocorrelation plots. The \code{nu} chains show Student
 degrees of freedom, including the shift of two.
 }

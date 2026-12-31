@@ -125,8 +125,8 @@ side against the second. The other possible column names are \code{BF01},
 
 \itemize{
 \item \code{components} gives \code{parameter}, \code{hypothesis}, \code{n_models}, \code{prior_prob},
-\code{post_prob} and the Bayes factor. The count includes all fitted models
-declaring the alternative, even those subsequently given zero weight.
+\code{post_prob} and the Bayes factor. The count leaves out models with zero
+prior weight.
 The probabilities sum the corresponding model probabilities.
 \item \code{models} adds \code{post_prob}, the natural log marginal likelihood (\code{logml})
 and the model Bayes factor to the model columns of \code{\link[=check_setup]{check_setup()}}.

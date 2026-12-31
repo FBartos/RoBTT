@@ -39,10 +39,10 @@ to the random variable before estimating the density.
    clips to support and uses 512 equally spaced points.
 3. For each continuous model `.kernel_density()` passes its draws,
    grid and reflection limits to `BayesTools::bt_reflect_kde()`.
-   Use law limits for delta and rho, add two for Student df, and
-   use the nonnegative half-line for SDs and variance and the real
-   line for locations and log ratios. These generic limits can put
-   density outside a restricted midpoint, variance or log-ratio support.
+   `.quantity_support()` gives the limits of the prior of delta, rho, the
+   midpoint and the variance, adds two for Student df and transforms
+   those of rho to the log SD ratio. SDs use the nonnegative half-line and
+   group means the real line.
    Weight the estimates and the analytical curves from [`.prior_density()`](dot-prior_density.md)
    by their respective model probabilities and sum pointwise.
 4. `.point_masses()` sums weights at equal display positions.

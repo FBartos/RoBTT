@@ -34,6 +34,17 @@ test_that("panels replay without sampling or consulting a live fit", {
   }
 })
 
+test_that("densities end at the limits of the priors", {
+  fit <- .quiet_fit(RoBTT(c(1,.5,-3,2,5), c(0,.6,9,4,2), chains=1, iter=1000, warmup=500, seed=1L, prior_delta=NULL, prior_nu=NULL,
+    prior_mu=prior("normal", list(0,5), list(0,3)), prior_sigma2=prior("uniform", list(4,16)),
+    prior_rho=prior("beta", list(1,1), list(.4,.8)), prior_rho_null=NULL))
+  limits <- function(id, ...) range(prepare_tt_plot(fit, id, ...)$layers[[1L]]$data$x)
+  expect_equal(limits("mu"), c(0,3), tolerance=1e-8)
+  expect_equal(limits("sigma2"), c(4,16), tolerance=1e-8)
+  expect_equal(limits("rho", transform_rho=TRUE), rho2logsdr$fun(c(.4,.8)), tolerance=1e-8)
+  expect_equal(range(diagnostics_density(fit, "sigma2", plot_type="data")$layers[[1L]]$data$x), c(4,16), tolerance=1e-8)
+})
+
 test_that("the Inf tick marks the Normal spike beside fixed degrees of freedom", {
   # The prior is that of the degrees of freedom above two.
   for (df in c(3, 8.96, 30)) {

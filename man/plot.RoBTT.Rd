@@ -68,11 +68,10 @@ on the log SD-ratio scale.
 }
 \section{Density limits}{
 
-The posterior density estimate for \code{mu} uses the real line and that
-for \code{sigma2} uses the positive half-line. The transformed \code{rho} density
-estimate uses the real line. If a prior restricts these ranges further,
-smoothing can show density outside the permitted range. Use \code{\link[=tt_samples]{tt_samples()}}
-for the underlying draws and weights.
+The density estimates of parameters with a prior end at its limits, also
+for \code{rho} on the log SD-ratio scale. Those of the group standard deviations
+and \code{pooled_sigma} end at zero, and those of the group means have no limits.
+Use \code{\link[=tt_samples]{tt_samples()}} for the underlying draws and weights.
 }
 
 \section{Fixed degrees of freedom}{
