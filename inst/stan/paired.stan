@@ -234,8 +234,8 @@ transformed parameters {
 //'    equal to \eqn{\bar y_g} and `ss` equal to \eqn{Q_g=\sum_i(y_{gi}-\bar y_g)^2},
 //'    expanding the squares gives the untruncated group log density
 //'    \deqn{-n_g[\log(2\pi)/2+\log s_g]-[Q_g+n_g(\bar y_g-m_g)^2]/(2s_g^2).}
-//' 5. Subtract the log retention probability from `interval_log_mass()`
-//'    once per retained observation. The group correction is
+//' 5. Subtract the value returned by `interval_log_mass()` from each
+//'    retained observation's log density. The group correction is
 //'    \deqn{-n_g\log[F((U_g-m_g)/s_g)-F((L_g-m_g)/s_g)].}
 //'
 //' @section What must not change:
