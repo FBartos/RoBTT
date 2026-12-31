@@ -17,7 +17,7 @@ Report the full ensemble posterior mean of $`X=(\delta,\rho)`$.
 ## Derivation
 
 Summing $`\sum_{mi}a_{mi}X_{mi}`$ with the weights of [`tt_samples()`](tt_samples.md)
-gives the mean columns from `BayesTools::bt_summary()` on these
+gives the `mean` column of `BayesTools::bt_summary()` for these
 two coordinates with no requested quantiles.
 
 ## Decisions

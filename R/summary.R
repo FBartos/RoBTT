@@ -121,7 +121,7 @@ tt_samples <- function(object, quantities=NULL, event=NULL, n=NULL, seed=NULL) {
 #'
 #' @section Derivation:
 #' Summing \eqn{\sum_{mi}a_{mi}X_{mi}} with the weights of `tt_samples()`
-#' gives the mean columns from `BayesTools::bt_summary()` on these
+#' gives the `mean` column of `BayesTools::bt_summary()` for these
 #' two coordinates with no requested quantiles.
 #'
 #' @section Decisions:
@@ -233,8 +233,8 @@ print.RoBTT <- function(x, ...) {
 #' the inclusion probabilities are
 #' \deqn{P(A)=\sum_{m\in A}w_m,\qquad P(A\mid y)=\sum_{m\in A}p_m.}
 #' The implementation counts every model in \eqn{A}, including those
-#' with zero prior weight. See the table columns in the help of
-#' `summary.RoBTT()`.
+#' with zero prior weight. The public help of
+#' `summary.RoBTT()` describes its table columns.
 #'
 #' @section Derivation:
 #' 1. Sum the role flags in `active` for the count. `only_present` keeps

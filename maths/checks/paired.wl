@@ -2,11 +2,10 @@
 $HistoryLength = 0;
 same[x_, y_, assumptions_:True] := TrueQ[FullSimplify[x == y, assumptions]];
 
-(* Compute the variance from the density for excess df three. *)
-h = 3;
+(* Compute the variance from the density for any excess df h > 0. *)
 nu = 2 + h;
 student = Gamma[(nu + 1)/2] (1 + t^2/nu)^(-(nu + 1)/2)/(Sqrt[nu Pi] Gamma[nu/2]);
-moment = Integrate[t^2 student, {t, -Infinity, Infinity}];
+moment = Integrate[t^2 student, {t, -Infinity, Infinity}, Assumptions -> h > 0];
 scale = sd Sqrt[h/nu];
 
 (* Recover the defining precision fraction, midpoint and effect. *)
@@ -31,7 +30,7 @@ ss = k (1 - p)^2 + (r - p)^2 + (n - k - 1) p^2;
 bound = (k (n (1 - 2 p) + k) + (n - 1) r^2)/n;
 
 checks = {
-  "Student variance" -> same[scale^2 moment, sd^2],
+  "Student variance" -> same[scale^2 moment, sd^2, h > 0],
   "reference variance" -> same[2/(1/var1 + 1/var2), v, domain],
   "precision share" -> same[(1/var1)/(1/var1 + 1/var2), rho, domain],
   "midpoint" -> same[(mu1 + mu2)/2, mu],

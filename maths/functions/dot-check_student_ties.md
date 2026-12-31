@@ -37,8 +37,6 @@ Requiring a nonnegative power gives the count rule
 ## What must not change
 
 Apply the rule to every Student family, even with fixed degrees of freedom.
-The screen can admit infinite evidence when distinct group means approach
-distinct observed values as both scales collapse at $`\nu\downarrow 2`$.
 
 ## Decisions
 

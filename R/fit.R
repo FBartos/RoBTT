@@ -406,8 +406,6 @@ is.RoBTT <- function(x) {
 #'
 #' @section What must not change:
 #' Apply the rule to every Student family, even with fixed degrees of freedom.
-#' The screen can admit infinite evidence when distinct group means approach
-#' distinct observed values as both scales collapse at \eqn{\nu\downarrow 2}.
 #'
 #' @section Decisions:
 #' None recorded
