@@ -78,7 +78,7 @@ for the underlying draws and weights.
 \section{Fixed degrees of freedom}{
 
 The Normal components have infinite degrees of freedom. Their spike stands
-beyond all finite values, at the tick \code{Inf}. Fixed degrees of freedom of
+beyond all finite values, at the tick for infinity. Fixed degrees of freedom of
 Student components are spikes at their values.
 }
 

@@ -77,7 +77,7 @@
 #'    by their respective model probabilities and sum pointwise.
 #' 4. `.point_masses()` sums weights at equal display positions.
 #'    The Normal \eqn{\nu=\infty} goes beyond an axis that includes every
-#'    finite atom, at the largest position, whose tick is `Inf`. The axis
+#'    finite atom, at the largest position, whose tick is infinity. The axis
 #'    line has a gap before it.
 #'
 #' @section What must not change:
@@ -415,7 +415,7 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #'
 #' @section Fixed degrees of freedom:
 #' The Normal components have infinite degrees of freedom. Their spike stands
-#' beyond all finite values, at the tick `Inf`. Fixed degrees of freedom of
+#' beyond all finite values, at the tick for infinity. Fixed degrees of freedom of
 #' Student components are spikes at their values.
 #' @return The drawn specification invisibly for `"base"`, a ggplot object
 #'   for `"ggplot"` (a `bt_gg_overlay` with `add = TRUE`) or the prepared
