@@ -47,7 +47,8 @@ to the random variable before estimating the density.
    by their respective model probabilities and sum pointwise.
 4. `.point_masses()` sums weights at equal display positions.
    The Normal $`\nu=\infty`$ goes beyond an axis that includes every
-   finite atom, at the largest position, whose tick is `Inf`.
+   finite atom, at the largest position, whose tick is `Inf`. The axis
+   line has a gap before it.
 
 ## What must not change
 

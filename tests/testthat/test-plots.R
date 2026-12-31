@@ -50,5 +50,6 @@ test_that("the Inf tick marks the Normal spike beside fixed degrees of freedom",
     expect_equal(axis$fixed_ticks[axis$fixed_labels=="Inf"],max(prior$x))
     expect_gt(max(prior$x),max(as.numeric(head(axis$fixed_labels,-1L))))
     expect_gte(max(as.numeric(head(axis$fixed_labels,-1L))),location)
+    expect_equal(axis$gap,tail(axis$fixed_ticks,2L))
   }
 })

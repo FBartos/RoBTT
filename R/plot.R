@@ -77,7 +77,8 @@
 #'    by their respective model probabilities and sum pointwise.
 #' 4. `.point_masses()` sums weights at equal display positions.
 #'    The Normal \eqn{\nu=\infty} goes beyond an axis that includes every
-#'    finite atom, at the largest position, whose tick is `Inf`.
+#'    finite atom, at the largest position, whose tick is `Inf`. The axis
+#'    line has a gap before it.
 #'
 #' @section What must not change:
 #' Keep the continuous mass on its original probability scale.
@@ -142,8 +143,8 @@
         layer$data <- layer$data[layer$data$x<=edge,]
         layer
       })
-      at[is.infinite(at)] <- edge + .12*diff(range(finite))
-      axis <- c(axis, list(limits=c(min(finite),max(at)), fixed_ticks=c(finite,max(at)),
+      at[is.infinite(at)] <- edge + .15*diff(range(finite))
+      axis <- c(axis, list(limits=c(min(finite),max(at)), gap=c(edge,max(at)), fixed_ticks=c(finite,max(at)),
                            fixed_labels=c(format(finite,trim=TRUE),"Inf")))
     }
     layers <- c(layers, lapply(roles, function(role) {
