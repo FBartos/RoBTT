@@ -3,18 +3,22 @@
 \docType{data}
 \name{fertilization}
 \alias{fertilization}
-\title{Height of 15 plant pairs collected by Darwin}
+\title{Heights of 15 plant pairs collected by Darwin}
 \format{
-A data.frame with 2 columns and 15 observations.
+A data frame with 15 rows and two numeric columns.
+\itemize{
+\item \code{Crossed} gives the height of the cross-fertilized plant.
+\item \code{Self} gives the height of the self-fertilized plant.
+}
 }
 \usage{
 fertilization
 }
-\value{
-a data.frame.
-}
 \description{
-The data set contains heights of
-self fertilized and cross fertilized plants as coded by Darwin.
+Heights of cross-fertilized and self-fertilized plants in Darwin's
+experiment. Each row represents one pair.
+}
+\seealso{
+\code{\link[=RoBTT]{RoBTT()}} for an example treating the groups as independent.
 }
 \keyword{datasets}
