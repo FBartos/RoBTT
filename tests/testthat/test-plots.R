@@ -44,3 +44,23 @@ test_that("densities end at the limits of the priors", {
   expect_equal(limits("rho", transform_rho=TRUE), rho2logsdr$fun(c(.4,.8)), tolerance=1e-8)
   expect_equal(range(diagnostics_density(fit, "sigma2", plot_type="data")$layers[[1L]]$data$x), c(4,16), tolerance=1e-8)
 })
+
+test_that("the Inf tick marks the Normal spike beside fixed degrees of freedom", {
+  # The prior is that of the degrees of freedom above two.
+  for (df in c(3, 8.96, 30)) {
+    fit <- .quiet_fit(RoBTT(c(1,.5,-3,2,5),c(0,.6,9,4,2),chains=1,iter=300,warmup=200,seed=1L,
+      prior_delta=prior("normal",list(0,1)),prior_rho=NULL,prior_nu=prior("point",list(df))))
+    location <- df+2
+    panel <- plot(fit,"nu",prior=TRUE,plot_type="data")
+    prior <- Filter(function(z) z$type=="spike" && z$role=="prior", panel$layers)[[1L]]$data
+    axis <- panel$axes$x
+    expect_length(prior$x,2L)
+    posterior <- Filter(function(z) z$type=="spike" && z$role=="posterior", panel$layers)[[1L]]$data
+    expect_equal(posterior$mass[which.max(posterior$x)],1-tail(summary(fit)$components$post_prob,1))
+    expect_equal(min(prior$x),location)
+    expect_equal(axis$fixed_ticks[axis$fixed_labels=="Inf"],max(prior$x))
+    expect_gt(max(prior$x),max(as.numeric(head(axis$fixed_labels,-1L))))
+    expect_gte(max(as.numeric(head(axis$fixed_labels,-1L))),location)
+    expect_equal(axis$gap,tail(axis$fixed_ticks,2L))
+  }
+})

@@ -80,9 +80,9 @@
 #'    Weight the estimates and the analytical curves from `.prior_density()`
 #'    by their respective model probabilities and sum pointwise.
 #' 4. `.point_masses()` sums weights at equal display positions.
-#'    With only atoms, the panel places Normal \eqn{\nu=\infty} at
-#'    10.96 and labels the largest position `Inf`, merging a Student
-#'    atom at 10.96 or mislabelling one above it.
+#'    The Normal \eqn{\nu=\infty} goes beyond an axis that includes every
+#'    finite atom, at the largest position, whose tick is infinity. The axis
+#'    line has a gap before it.
 #'
 #' @section What must not change:
 #' Keep the continuous mass on its original probability scale.
@@ -141,14 +141,14 @@
     at <- location
     if (any(is.infinite(at))) {
       # The Normal limit is an infinite nu. Draw it beyond the finite axis.
-      finite <- if (length(layers)) pretty(grid$window,n=4L) else c(2,10)
+      finite <- pretty(c(if (length(layers)) grid$window else c(2,10), at[is.finite(at)]),n=4L)
       edge <- max(finite)
       layers <- lapply(layers, function(layer) {
         layer$data <- layer$data[layer$data$x<=edge,]
         layer
       })
-      at[is.infinite(at)] <- edge + .12*diff(range(finite))
-      axis <- c(axis, list(limits=c(min(finite),max(at)), fixed_ticks=c(finite,max(at)),
+      at[is.infinite(at)] <- edge + .15*diff(range(finite))
+      axis <- c(axis, list(limits=c(min(finite),max(at)), gap=c(edge,max(at)), fixed_ticks=c(finite,max(at)),
                            fixed_labels=c(format(finite,trim=TRUE),"Inf")))
     }
     layers <- c(layers, lapply(roles, function(role) {
@@ -417,13 +417,9 @@ draw_tt_plot <- function(data, plot_type="base", dots_prior=NULL, ...) {
 #' Use [tt_samples()] for the underlying draws and weights.
 #'
 #' @section Fixed degrees of freedom:
-#' When Normal and continuous Student components are both present, the
-#' `Inf` tick marks the Normal spike. With Normal and fixed Student components
-#' the plot positions the Normal spike at 10.96 and labels the rightmost
-#' spike `Inf`. It therefore mislabels a fixed Student value above 10.96
-#' and merges the two spikes at exactly 10.96 degrees of freedom.
-#' Use `summary(fit, type = "models")` for the model probabilities and
-#' `tt_samples(fit, "nu")` for the degrees of freedom in this case.
+#' The Normal components have infinite degrees of freedom. Their spike stands
+#' beyond all finite values, at the tick for infinity. Fixed degrees of freedom of
+#' Student components are spikes at their values.
 #' @return The drawn specification invisibly for `"base"`, a ggplot object
 #'   for `"ggplot"` (a `bt_gg_overlay` with `add = TRUE`) or the prepared
 #'   `bt_plot_spec` for `"data"`.
