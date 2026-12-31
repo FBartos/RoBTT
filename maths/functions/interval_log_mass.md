@@ -44,4 +44,4 @@ None recorded
 
 ## Checks
 
-`tests/testthat/test-target.R` and `tests/testthat/test-maths-s2.R`
+`tests/testthat/test-target.R` and `tests/testthat/test-maths.R`

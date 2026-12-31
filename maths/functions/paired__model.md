@@ -103,4 +103,4 @@ None recorded
 ## Checks
 
 `maths/checks/paired.wl`, `tests/testthat/test-target.R` and
-`tests/testthat/test-maths-s2.R`
+`tests/testthat/test-maths.R`

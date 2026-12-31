@@ -34,7 +34,7 @@
 #' @section Decisions:
 #' None recorded
 #' @section Checks:
-#' `tests/testthat/test-maths-s2.R` and `tests/testthat/test-target.R`
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-target.R`
 #' @param mu,sigma,nu Group locations, SDs and reported degrees of freedom.
 #' @param limits Retention endpoints.
 #' @return One new response per row.

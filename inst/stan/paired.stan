@@ -35,7 +35,7 @@ functions {
   //' @section Decisions:
   //' None recorded
   //' @section Checks:
-  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths-s2.R`
+  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths.R`
   //' @param x Physical value.
   //' @param kind Law index in `.laws`.
   //' @param p Ordered hyperparameters.
@@ -97,7 +97,7 @@ functions {
   //' @section Decisions:
   //' None recorded
   //' @section Checks:
-  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths-s2.R`
+  //' `tests/testthat/test-target.R` and `tests/testthat/test-maths.R`
   //' @param bounds Window endpoints.
   //' @param finite Flags for actual endpoints.
   //' @param mu Group location.
@@ -247,7 +247,7 @@ transformed parameters {
 //' None recorded
 //' @section Checks:
 //' `maths/checks/paired.wl`, `tests/testthat/test-target.R` and
-//' `tests/testthat/test-maths-s2.R`
+//' `tests/testthat/test-maths.R`
 //' @param z Unconstrained coordinates of free laws.
 //' @return Joint log density accumulated in `target`.
 //' @noRd

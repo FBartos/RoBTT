@@ -201,7 +201,7 @@ print.RoBTT <- function(x, ...) {
 #' @section Decisions:
 #' None recorded
 #' @section Checks:
-#' `tests/testthat/test-maths-s2.R` and `tests/testthat/test-ensemble.R`
+#' `tests/testthat/test-maths.R` and `tests/testthat/test-ensemble.R`
 #' @param active Logical membership in the numerator hypothesis.
 #' @param weights,logml Prior probabilities and log evidences.
 #' @param logBF,BF01 Log scale and reverse direction flags.

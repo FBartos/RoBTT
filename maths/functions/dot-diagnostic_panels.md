@@ -46,4 +46,4 @@ None recorded
 
 ## Checks
 
-`tests/testthat/test-plots.R` and `tests/testthat/test-maths-s2-acf.R`
+`tests/testthat/test-plots.R` and `tests/testthat/test-maths-acf.R`

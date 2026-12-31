@@ -49,4 +49,4 @@ None recorded
 
 ## Checks
 
-`tests/testthat/test-maths-s2.R` and `tests/testthat/test-ensemble.R`
+`tests/testthat/test-maths.R` and `tests/testthat/test-ensemble.R`

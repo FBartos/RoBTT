@@ -234,7 +234,7 @@
 #' @section Decisions:
 #' None recorded
 #' @section Checks:
-#' `tests/testthat/test-plots.R` and `tests/testthat/test-maths-s2-acf.R`
+#' `tests/testthat/test-plots.R` and `tests/testthat/test-maths-acf.R`
 #' @param object Current fit.
 #' @param id Quantity on its reporting scale.
 #' @param kind Trace, density or autocorrelation.
