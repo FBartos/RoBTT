@@ -77,13 +77,9 @@ for the underlying draws and weights.
 
 \section{Fixed degrees of freedom}{
 
-When Normal and continuous Student components are both present, the
-\code{Inf} tick marks the Normal spike. With Normal and fixed Student components
-the plot positions the Normal spike at 10.96 and labels the rightmost
-spike \code{Inf}. It therefore mislabels a fixed Student value above 10.96
-and merges the two spikes at exactly 10.96 degrees of freedom.
-Use \code{summary(fit, type = "models")} for the model probabilities and
-\code{tt_samples(fit, "nu")} for the degrees of freedom in this case.
+The Normal components have infinite degrees of freedom. Their spike stands
+beyond all finite values, at the tick \code{Inf}. Fixed degrees of freedom of
+Student components are spikes at their values.
 }
 
 \examples{

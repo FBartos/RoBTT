@@ -33,3 +33,19 @@ test_that("panels replay without sampling or consulting a live fit", {
     expect_true(inherits(draw_tt_plot(data,"ggplot"),"ggplot"))
   }
 })
+
+test_that("the Inf tick marks the Normal spike beside fixed degrees of freedom", {
+  for (df in c(3, 10.96, 30)) {
+    fit <- .quiet_fit(RoBTT(c(1,.5,-3,2,5),c(0,.6,9,4,2),chains=1,iter=300,warmup=200,seed=1L,
+      prior_delta=prior("normal",list(0,1)),prior_rho=NULL,prior_nu=prior("point",list(df))))
+    panel <- plot(fit,"nu",prior=TRUE,plot_type="data")
+    prior <- Filter(function(z) z$type=="spike" && z$role=="prior", panel$layers)[[1L]]$data
+    axis <- panel$axes$x
+    location <- setdiff(unique(as.matrix(tt_samples(fit,"nu"))[,1L]),Inf)
+    expect_length(prior$x,2L)
+    expect_equal(min(prior$x),location)
+    expect_equal(axis$fixed_ticks[axis$fixed_labels=="Inf"],max(prior$x))
+    expect_gt(max(prior$x),max(as.numeric(head(axis$fixed_labels,-1L))))
+    expect_gte(max(as.numeric(head(axis$fixed_labels,-1L))),location)
+  }
+})

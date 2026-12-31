@@ -46,9 +46,8 @@ to the random variable before estimating the density.
    Weight the estimates and the analytical curves from [`.prior_density()`](dot-prior_density.md)
    by their respective model probabilities and sum pointwise.
 4. `.point_masses()` sums weights at equal display positions.
-   With only atoms, the panel places Normal $`\nu=\infty`$ at
-   10.96 and labels the largest position `Inf`, merging a Student
-   atom at 10.96 or mislabelling one above it.
+   The Normal $`\nu=\infty`$ goes beyond an axis that includes every
+   finite atom, at the largest position, whose tick is `Inf`.
 
 ## What must not change
 
