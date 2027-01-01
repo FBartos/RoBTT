@@ -30,8 +30,9 @@ License: GPL-3
 Encoding: UTF-8
 LazyData: true
 SystemRequirements: GNU make
-Roxygen: list(markdown = TRUE)
-RoxygenNote: 7.3.2
+Roxygen: list(markdown = TRUE, roclets = "rd")
+RoxygenNote: 7.3.3
+RdMacros: Rdpack
 NeedsCompilation: yes
 ByteCompile: true
 LinkingTo: 
@@ -50,6 +51,7 @@ Imports:
     RcppParallel (>= 5.0.1),
     BayesTools (>= 1.0.0.9007),
     posterior,
+    Rdpack,
     methods,
     parallel
 Suggests:

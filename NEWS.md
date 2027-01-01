@@ -5,11 +5,15 @@
 - Component diagnostics include divergences and bridge uncertainty.
 - Bridge sampling is faster.
 - Tables print Bayes factors with digits that suit their size, and those below one as `1/x`.
+- A group can have a single observation, or two equal ones in Normal models.
 - Plots use the shared BayesTools style and show the Normal models of `nu` at `Inf`.
 
 ### Fixes
 - `plot()` shows `delta` by default.
-- Truncated Student probabilities use the likelihood scale.
+- Truncated Student models are normalized with the Student scale instead of the SD. Results of analyses with `truncation` and `prior_nu` change.
+- Truncation of `prior_mu` and `prior_sigma2` applies in Student models. Results of analyses with such priors change.
+- Posterior densities in plots end at the limits of the priors of `mu`, `sigma2` and `rho`.
+- `n_models` does not count models with a prior weight of zero.
 - Fixed and continuous Student degrees of freedom use the same shift of two.
 
 ## version 1.4.0

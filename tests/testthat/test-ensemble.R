@@ -8,7 +8,7 @@ test_that("the model space separates roles from parameter values", {
   expect_equal(sum(setup$models$prior_prob),1)
   expect_equal(names(as.data.frame(setup))[1:2],c("component","parameter"))
   expect_error(check_setup(prior_rho=prior("point",list(0))),class="RoBTT_input_error")
-  expect_error(check_setup(prior_sigma2=prior("normal",list(0,1))),class="RoBTT_input_error")
+  expect_warning(check_setup(prior_sigma2=prior("normal",list(0,1)),silent=TRUE),class="RoBTT_truncated_prior")
   expect_error(check_setup(prior_delta=NULL,prior_delta_null=NULL),class="RoBTT_input_error")
 })
 
@@ -82,6 +82,8 @@ test_that("reweighting, compact storage, prediction and refits preserve declared
   weights <- rep(c(0,1),4L)
   alternative <- .quiet_fit(update(fit,prior_weights=weights,save="min"))
   expect_identical(fit$logml,alternative$logml)
+  expect_equal(summary(fit)$components$n_models, c(4,4,4))
+  expect_equal(summary(alternative)$components$n_models, c(2,2,4))
   expect_null(.results(alternative)[[1L]]$coordinates)
   expect_s3_class(.results(fit)[[1L]]$coordinates, "bt_draws")
   restored <- unserialize(serialize(alternative,NULL))
