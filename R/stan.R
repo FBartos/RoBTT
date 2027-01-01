@@ -101,10 +101,21 @@
   list(coordinates=coordinates, source=source)
 }
 
+# The joint density of `paired::model` at one unconstrained draw, and its
+# 'bt_batch' form for the rows of a matrix of draws.
 .stan_target <- function(fit) {
-  force(fit)
   # z is already unconstrained. Its support Jacobian is in the model.
-  function(z) rstan::log_prob(fit, unname(z), adjust_transform=FALSE, gradient=FALSE)
+  target <- function(z) rstan::log_prob(fit, unname(z), adjust_transform=FALSE, gradient=FALSE)
+  # Resolve the compiled method once per fit. Keep the public scalar method
+  # if this rstan version does not expose the fitted instance.
+  score <- tryCatch(fit@.MISC$stan_fit_instance$log_prob, error=function(e) NULL)
+  if (is.function(score)) {
+    attr(target, "bt_batch") <- function(z) {
+      z <- unname(z)
+      vapply(seq_len(nrow(z)), function(i) score(z[i, ], FALSE, FALSE), 0)
+    }
+  }
+  target
 }
 
 .stan_diagnostics <- function(fit, source, settings) {

@@ -52,13 +52,42 @@ test_that("compiled Normal and Student targets include interval, prior and chart
   trunc <- list(x1=c(-.6,.9),x2=c(0,Inf))
   obs <- .observations(c(-.3,.1,.4,.7),c(.1,.45,.6,.7,.95),NULL,NULL,NULL,NULL,NULL,NULL,trunc)
   settings <- .settings(1,150,100,1,FALSE,set_control(),NULL,"all",123,TRUE)
+  previous <- NULL
   for (m in c(models[c(1,7,8)],fixed)) {
     data <- .stan_data(obs,m)
     fit <- .quiet_stan(.stan_sample(data,m,settings,123))
     score <- .stan_target(fit)
-    for (z in list(.initial_z(data,m)$z, seq(-.7,.4,length.out=data$P))) {
+    points <- list(.initial_z(data,m)$z, seq(-.7,.4,length.out=data$P))
+    for (z in points) {
       expect_equal(score(z),.reference_target(data,m,z),tolerance=1e-7)
     }
+    batch <- attr(score, "bt_batch", exact=TRUE)
+    if (is.null(batch)) {
+      expect_false(is.function(tryCatch(fit@.MISC$stan_fit_instance$log_prob, error=function(e) NULL)))
+      next
+    }
+    rows <- do.call(rbind, points)
+    colnames(rows) <- sprintf("z[%d]", seq_len(data$P))
+    expect_identical(batch(rows), vapply(points, score, 0))
+    expect_identical(batch(rows[2, , drop=FALSE]), score(points[[2]]))
+    invalid <- rows[1, -1, drop=FALSE]
+    expect_error(score(invalid[1, ]))
+    expect_error(batch(invalid))
+
+    # A new fit must not take over a previous fit's scoring method.
+    if (!is.null(previous)) {
+      expect_identical(previous$batch(previous$rows), previous$values)
+    }
+    previous <- list(batch=batch, rows=rows, values=vapply(points, score, 0))
+
+    # Hide the instance during lookup only. The public method still needs
+    # the live fit when evaluating a draw.
+    copy <- fit
+    copy@.MISC <- new.env(parent=emptyenv())
+    fallback <- .stan_target(copy)
+    expect_null(attr(fallback, "bt_batch", exact=TRUE))
+    copy@.MISC$stan_fit_instance <- fit@.MISC$stan_fit_instance
+    expect_identical(fallback(points[[1]]), score(points[[1]]))
   }
 })
 

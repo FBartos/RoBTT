@@ -3,6 +3,7 @@
 - RoBTT uses the new BayesTools sample and bridge APIs. Refit earlier analyses.
 - Joint weighted draws, predictions and detached plot data are available.
 - Component diagnostics include divergences and bridge uncertainty.
+- Bridge sampling is faster.
 - Tables print Bayes factors with digits that suit their size, and those below one as `1/x`.
 - A group can have a single observation, or two equal ones in Normal models.
 - Plots use the shared BayesTools style and show the Normal models of `nu` at `Inf`.
