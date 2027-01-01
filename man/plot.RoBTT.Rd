@@ -2,11 +2,11 @@
 % Please edit documentation in R/plot.R
 \name{plot.RoBTT}
 \alias{plot.RoBTT}
-\title{Plots a fitted 'RoBTT' object}
+\title{Plot a RoBTT posterior distribution}
 \usage{
 \method{plot}{RoBTT}(
   x,
-  parameter = "mu",
+  parameter = "delta",
   transform_rho = FALSE,
   conditional = FALSE,
   plot_type = "base",
@@ -16,74 +16,89 @@
 )
 }
 \arguments{
-\item{x}{a fitted 'RoBTT' object}
+\item{x}{A current \code{\link[=RoBTT]{RoBTT()}} fit.}
 
-\item{parameter}{a parameter to be plotted. Defaults to
-\code{"delta"} (for the effect size). The additional options
-are \code{"rho"} (for the heterogeneity),
-\code{"nu"} (for the degrees of freedom).}
+\item{parameter}{One quantity from \code{\link[=tt_samples]{tt_samples()}}, for example \code{"delta"}
+for effect size, \code{"rho"} for precision allocation or \code{"nu"} for
+degrees of freedom.}
 
-\item{transform_rho}{whether rho parameter should be translated
-into log standard deviation ratio}
+\item{transform_rho}{For a posterior plot of \code{"rho"}, show the log ratio
+of the SD in group two to that in group one. See \link{rho2logsdr}.}
 
-\item{conditional}{whether conditional estimates should be
-plotted. Defaults to \code{FALSE} which plots the model-averaged
-estimates.}
+\item{conditional}{For a posterior plot of \code{"delta"}, \code{"rho"} or \code{"nu"},
+select models with the corresponding alternative hypothesis, including
+fixed alternatives. An alternative with zero mass raises \code{bt_empty_event}.}
 
-\item{plot_type}{whether to use a base plot \code{"base"}
-or ggplot2 \code{"ggplot"} for plotting. Defaults to
-\code{"base"}.}
+\item{plot_type}{Use \code{"base"} for base graphics, \code{"ggplot"} for ggplot2
+or \code{"data"} to return the specification without drawing it. Graphical
+overrides are applied only when drawing.}
 
-\item{prior}{whether prior distribution should be added to
-figure. Defaults to \code{FALSE}.}
+\item{prior}{Overlay the prior distribution for \code{"delta"}, \code{"rho"} or
+\code{"nu"} on the posterior plot. Each selected model contributes according
+to its prior probability, renormalized over the selection.}
 
-\item{dots_prior}{list of additional graphical arguments
-to be passed to the plotting function of the prior
-distribution. Supported arguments are \code{lwd},
-\code{lty}, \code{col}, and \code{col.fill}, to adjust
-the line thickness, line type, line color, and fill color
-of the prior distribution respectively.}
+\item{dots_prior}{Named list of graphical settings for the prior.
+Use \code{col} for line color, \code{lty} for line type and \code{lwd} for line width.
+The fill color setting \code{col.fill} is accepted, but these lines and
+spikes have no filled area.}
 
-\item{...}{list of additional graphical arguments
-to be passed to the plotting function. Supported arguments
-are \code{lwd}, \code{lty}, \code{col}, \code{col.fill},
-\code{xlab}, \code{ylab}, \code{main}, \code{xlim}, \code{ylim}
-to adjust the line thickness, line type, line color, fill color,
-x-label, y-label, title, x-axis range, and y-axis range
-respectively.}
+\item{...}{Graphical settings passed to \code{\link[BayesTools:bt_prepare_plot]{BayesTools::bt_draw_plot()}}.
+Use \code{lwd}, \code{lty} and \code{col} for line width, line type and line color,
+\code{xlab}, \code{ylab} and \code{main} for labels and title, and \code{xlim} and \code{ylim}
+for axis ranges. As with \code{dots_prior}, \code{col.fill} has no visible effect.}
 }
 \value{
-\code{plot.RoBTT} returns either \code{NULL} if \code{plot_type = "base"}
-or an object object of class 'ggplot2' if \code{plot_type = "ggplot2"}.
+The drawn specification invisibly for \code{"base"}, a ggplot object
+for \code{"ggplot"} (a \code{bt_gg_overlay} with \code{add = TRUE}) or the prepared
+\code{bt_plot_spec} for \code{"data"}.
 }
 \description{
-\code{plot.RoBTT} allows to visualize
-different \code{"RoBTT"} object parameters in various
-ways. See \code{type} for the different model types.
+Display the model-averaged posterior or condition on an alternative.
+The default plot shows the standardized mean difference \code{delta}.
 }
+\details{
+Continuous curves are kernel density estimates for display.
+Each model contributes in proportion to its posterior probability
+within the selection. The curves show only the continuous part of the
+distribution. Spikes use the probability axis and sum the weights of
+models fixing the parameter at the same value. For \code{nu}, the Normal
+limit is represented by a spike. Student values include the shift of
+two. Prior curves use analytical densities with the inverse Jacobian
+on the log SD-ratio scale.
+}
+\section{Density limits}{
+
+The density estimates of parameters with a prior end at its limits, also
+for \code{rho} on the log SD-ratio scale. Those of the group standard deviations
+and \code{pooled_sigma} end at zero, and those of the group means have no limits.
+Use \code{\link[=tt_samples]{tt_samples()}} for the underlying draws and weights.
+}
+
+\section{Fixed degrees of freedom}{
+
+The Normal components have infinite degrees of freedom. Their spike stands
+beyond all finite values, at the tick for infinity. Fixed degrees of freedom of
+Student components are spikes at their values.
+}
+
 \examples{
 \dontrun{
+# A short illustrative fit treating the two columns as independent groups
 data("fertilization", package = "RoBTT")
 fit <- RoBTT(
-  x1       = fertilization$Self,
-  x2       = fertilization$Crossed,
-  prior_delta = prior("cauchy", list(0, 1/sqrt(2))),
-  prior_rho   = prior("beta",   list(3, 3)),
-  seed        = 1, 
-  chains      = 1,
-  warmup      = 1000,
-  iter        = 2000,
-  control     = set_control(adapt_delta = 0.95)
+  x1 = fertilization$Self,
+  x2 = fertilization$Crossed,
+  prior_delta = prior("cauchy", list(0, 1 / sqrt(2))),
+  prior_rho = prior("beta", list(3, 3)),
+  seed = 1, chains = 1, warmup = 1000, iter = 2000,
+  control = set_control(adapt_delta = 0.95)
 )
-
-# plot the model-averaged effect size estimate
+# Model-averaged effect
 plot(fit, parameter = "delta")
-
-# plot prior and posterior of the conditional effect size estimate
+# Prior and posterior given the effect alternative
 plot(fit, parameter = "delta", conditional = TRUE, prior = TRUE)
 }
-
 }
 \seealso{
-\code{\link[=RoBTT]{RoBTT()}}
+\code{\link[=prepare_tt_plot]{prepare_tt_plot()}}, \code{\link[=diagnostics]{diagnostics()}}.
 }

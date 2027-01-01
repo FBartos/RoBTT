@@ -2,21 +2,23 @@
 % Please edit documentation in R/summary.R
 \name{print.summary.RoBTT}
 \alias{print.summary.RoBTT}
-\title{Prints summary object for 'RoBTT' method}
+\title{Print a RoBTT summary}
 \usage{
-\method{print}{summary.RoBTT}(x, ...)
+\method{print}{summary.RoBTT}(x, digits = NULL, ...)
 }
 \arguments{
-\item{x}{a summary of a 'RoBTT' object}
+\item{x}{A result of \code{\link[=summary.RoBTT]{summary.RoBTT()}} or \code{\link[=check_setup]{check_setup()}}.}
 
-\item{...}{additional arguments}
+\item{digits}{Nonnegative integer passed to the table printer or
+\code{NULL} to use its defaults.}
+
+\item{...}{No extra arguments are accepted.}
 }
 \value{
-\code{print.summary.RoBTT} invisibly returns the print statement.
+\code{x}, invisibly.
 }
 \description{
-Prints summary object for 'RoBTT' method
-}
-\seealso{
-\code{\link[=RoBTT]{RoBTT()}}
+Print the original fitting call when available, the summary tables
+and any notes about exclusions or sampling warnings. Missing values
+print as dashes. A table with no rows or notes is skipped.
 }

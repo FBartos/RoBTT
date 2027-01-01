@@ -2,21 +2,23 @@
 % Please edit documentation in R/summary.R
 \name{print.RoBTT}
 \alias{print.RoBTT}
-\title{Prints a fitted 'RoBTT' object}
+\title{Print a fitted RoBTT object}
 \usage{
 \method{print}{RoBTT}(x, ...)
 }
 \arguments{
-\item{x}{a fitted 'RoBTT' object.}
+\item{x}{A current \code{\link[=RoBTT]{RoBTT()}} fit.}
 
-\item{...}{additional arguments.}
+\item{...}{Further arguments passed to \code{print()} for the coefficients.}
 }
 \value{
-\code{print.RoBTT} invisibly returns the print statement.
+\code{x}, invisibly.
 }
 \description{
-Prints a fitted 'RoBTT' object
+Display the original fitting call and model-averaged posterior means
+of \code{delta} and \code{rho}. After \code{\link[=update.RoBTT]{update.RoBTT()}} the coefficients reflect
+the updated fit and the displayed call remains the original one.
 }
 \seealso{
-\code{\link[=RoBTT]{RoBTT()}}
+\code{\link[=coef.RoBTT]{coef.RoBTT()}}, \code{\link[=summary.RoBTT]{summary.RoBTT()}}.
 }
