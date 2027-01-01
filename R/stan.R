@@ -101,6 +101,8 @@
   list(coordinates=coordinates, source=source)
 }
 
+# The joint density of `paired::model` at one unconstrained draw, and its
+# 'bt_batch' form for the rows of a matrix of draws.
 .stan_target <- function(fit) {
   # z is already unconstrained. Its support Jacobian is in the model.
   target <- function(z) rstan::log_prob(fit, unname(z), adjust_transform=FALSE, gradient=FALSE)
